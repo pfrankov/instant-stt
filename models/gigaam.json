@@ -1,0 +1,12 @@
+{
+  "file": "release.g4",
+  "bytes": 122060450,
+  "sha256": "41c3664b633ddb39a3bcf72204fb11276404f3907aa5a291682c631410d1e0db",
+  "profile": "s1024",
+  "revision": "9fe3ebf50c9e0cce5eed60d546938632238b6a96",
+  "steps": 4,
+  "calibrated": true,
+  "gzipName": "GigaAM-v4-INT4.g4.gz",
+  "gzipSize": 100135411,
+  "gzipSha256": "f640f7e705a16ce2a023fd0e43ec173891d683fb6489478e304c7ab92d96407d"
+}
