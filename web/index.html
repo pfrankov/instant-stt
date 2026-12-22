@@ -1,0 +1,470 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f8f9fb">
+  <!-- Anonymous connection hints only. The last host serves redirected
+       model files. Fetch always follows the pinned repository URL. -->
+  <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin="anonymous">
+  <link rel="preconnect" href="https://huggingface.co" crossorigin="anonymous">
+  <link rel="preconnect" href="https://us.aws.cdn.hf.co" crossorigin="anonymous">
+  <script>
+    // Apply a manual preference before the first paint. Auto is native CSS.
+    try {
+      const mode = localStorage.getItem('instant-stt.theme');
+      if (mode === 'light' || mode === 'dark') document.documentElement.dataset.theme = mode;
+    } catch {}
+  </script>
+  <title>Instant Voice to Text</title>
+  <meta name="application-name" content="Instant Voice to Text">
+  <meta name="description" content="Transcribe audio and video files in your browser. Review words against the audio and save text with timestamps. Your files stay on your device.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233342e8'/%3E%3Cpath stroke='white' stroke-width='3' stroke-linecap='round' d='M5 19l2-6m2 11 5-16m0 19 7-22m-1 19 5-16m0 11 2-6'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <noscript>Enable JavaScript to use Instant Voice to Text. Включите JavaScript для работы Instant Voice to Text.</noscript>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2=".1" y2="1">
+        <stop stop-color="#181b55"/><stop offset=".38" stop-color="#374399"/><stop offset=".68" stop-color="#5873c9"/><stop offset=".89" stop-color="#eba798"/><stop offset="1" stop-color="#ffd2a8"/>
+      </linearGradient>
+      <linearGradient id="river" x1=".47" y1="0" x2=".53" y2="1">
+        <stop stop-color="#948cdb"/><stop offset=".35" stop-color="#5961b0"/><stop offset="1" stop-color="#202958"/>
+      </linearGradient>
+      <radialGradient id="haze">
+        <stop stop-color="#fff1c9" stop-opacity=".8"/><stop offset=".51" stop-color="#fdb0b7" stop-opacity=".41"/><stop offset="1" stop-color="#f083cc" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="moon" x2="0" y2="1"><stop stop-color="#fffde2"/><stop offset="1" stop-color="#ffdab7"/></linearGradient>
+    </defs>
+    <g id="night" stroke="none">
+      <path fill="url(#sky)" d="M0 0h880v137H0z"/>
+      <ellipse cx="445" cy="91" rx="234" ry="161" fill="url(#haze)"/>
+      <g id="stars"></g>
+      <circle cx="444" cy="84" r="39" fill="url(#moon)"/>
+      <path fill="#fdd4e6" opacity=".33" d="M251 58l97-2 23-3 38 2 54 3-82 1zm216 14 67-6 35-1 55 2 104 5zm-57 23 44-1 46-4 28 1 49 5-114 1zM122 31l54-3 63-2 31 3 75 2z"/>
+      <path fill="#6663a5" d="M0 137v-28h165v5h14v-4h12v5h30v-4h25v-6h18v3h26v-9h18v17h131v-5h4v-4h2l1-11 1 11h2v4h5v5h13v-7h22v-3h5v-5h2v-6l2-3 2 3v6h2v6h10v-3h24v8h16v-9h6v-4h16v5h27v6h26v-9h42v5h35v-9h19v6h42v-6h125v40z"/>
+      <path fill="#394384" d="M0 137v-36h197v-9h27v14h21v-6h6v-5h3v-3h5v-3h9v3h4v12h12v6h42v-8h20v-3h57v9h13v3h5v-5h12v10h31v4h29v-3h18v-6h23v-6h16v-7h6v-5h1v-7h4v-6h3V66h2v14h2v7h4v7h2v7h11v-9h16v8h36v4h22v-8h49v3h36v-6h146v44z"/>
+      <path fill="#252e65" d="M135 137v-30h129v9h47v-8h5v-4h11v5h5v8h7V96h7v-7h5v-5h-2l13-8 12 8h-2v5h7v7h11v12h11v3h13v5h13v2h8v19z"/>
+      <path fill="#252e65" d="M352 78V68h1a9 9 0 0 1 7-9l1-5-2-2 1-4 2-32 2 32 1 4-2 2 1 5a9 9 0 0 1 7 9h1v10z"/>
+      <path fill="#435591" d="M348 96h29v3h-29zM353 69h18v2h-18zM352 87h20v2h-20z"/>
+      <path fill="#111b45" fill-rule="evenodd" d="M0 147v-22l71-5 91-2 114 1 44 5h122v5h22v8H324v11H0zm242-2h69c-1-22-64-25-69 0zm-94 0h79c-3-26-77-27-79 0zm-101 0h89c-6-29-85-26-89 0z"/>
+      <path fill="#1d2859" d="M467 137v-6h19v-4h28v-2h16v-8h33v-6h33v-6h7V86h-2l10-7 10 7h-2v18h8v-7h6V83h4V72h-3q15-8 17-18l2-13 2 13q2 10 17 18h-3v11h4v14h7v11h5V98h18V86h28v10h152v41z"/>
+      <path fill="#111b44" d="M545 135v-5l98-7v-4h37v-10h24v-9h55v-7h118v44H545z"/>
+      <g id="windows"></g>
+      <path fill="url(#river)" d="M0 137h880v63H0z"/>
+      <g id="ripples"></g>
+      <path fill="#131b49" d="M0 132l309 6-24 4-12 6 6 1 22 4-83 6 4 2 23 5-102 4-25 9 7 2-125 15zm880 0-155-1-76 6-11 3-61 4 19 6 78-1-24 5 26 4-46 6 123 1-23 6 54 9 96 5z"/>
+      <g fill="#19244e">
+        <path d="M507 147h29l-6 3h-17zM518 145l6-21 1 21zM526 145v-14l8 14z"/>
+        <path d="M486 47q4-2 8 1 3-4 8-4-4 1-8 6-3-3-8-3m21-12q3-2 6 0 2-3 6-3-3 1-6 5-2-2-6-2m-29-4q3-1 5 0 2-3 5-3-3 1-5 5-2-2-5-2"/>
+      </g>
+    </g>
+    <symbol id="icon-play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 4.7c0-2.1 1.6-3 3.4-1.9l11 7.2c1.7 1.1 1.7 2.9 0 4l-11 7.2C7.6 22.3 6 21.4 6 19.3Z"/></symbol>
+    <symbol id="icon-pause" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><rect x="5" y="3" width="5" height="18" rx="1.7"/><rect x="14" y="3" width="5" height="18" rx="1.7"/></g></symbol>
+    <symbol id="icon-microphone" viewBox="0 0 24 24"><rect x="8.5" y="2" width="7" height="12" rx="3.5"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4m-3 0h6"/></symbol>
+    <symbol id="icon-ten" viewBox="0 0 28 28"><path id="turn" d="M5.5 9.5A10.6 10.6 0 1 1 4 17M5.5 3.6v5.9h5.9"/><path id="ten" d="M10.7 18v-7l-2 1.3m10.8 2.2c0 4.8-5.4 4.8-5.4 0s5.4-4.8 5.4 0" stroke-width="1.55"/></symbol>
+    <symbol id="icon-forward" viewBox="0 0 28 28"><use href="#turn" transform="translate(28,0) scale(-1,1)"/><use href="#ten"/></symbol>
+    <symbol id="icon-follow" viewBox="0 0 24 24"><path d="M3 10V5a2 2 0 0 1 2-2h5m4 0h5a2 2 0 0 1 2 2v5m0 4v5a2 2 0 0 1-2 2h-5m-4 0H5a2 2 0 0 1-2-2v-5M7 12h10m-7-3v6m4-8v10"/></symbol>
+    <symbol id="icon-auto" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="13.5" rx="2.25"/><path d="M8 21h8m-4-3.5V21"/></symbol>
+    <symbol id="icon-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m7-1-1.8 2.7M22 12h-2m-1 7-1.6-1.6M12 22v-2m-7-1 1.6-1.6M2 12h2m1-7 1.6 1.6"/></symbol>
+    <symbol id="icon-moon" viewBox="0 0 24 24"><path d="M20.8 14.2A9.1 9.1 0 0 1 9.8 3.2a9 9 0 1 0 11 11z"/></symbol>
+    <symbol id="icon-language" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.25"/><ellipse cx="12" cy="12" rx="4.3" ry="9.25"/><path d="M3 12h18"/></symbol>
+    <symbol id="icon-folder" viewBox="0 0 24 24">
+      <path d="M2.5 17V6a2 2 0 0 1 2-2h4a2 2 0 0 1 1.45.62l1.55 1.65A2 2 0 0 0 13 7h5.5a2 2 0 0 1 2 2v1.5"/>
+      <path d="M2.55 17.55 4.4 12a2.2 2.2 0 0 1 2.1-1.5h14a1.65 1.65 0 0 1 1.57 2.17l-1.92 5.77A2.3 2.3 0 0 1 18 20H4.32a1.86 1.86 0 0 1-1.77-2.45Z"/>
+    </symbol>
+    <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+    <symbol id="icon-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></symbol>
+    <symbol id="icon-chip" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3m6-3v3m4 4h3m-3 6h3M9 19v3m6-3v3M2 9h3m-3 6h3"/></symbol>
+    <symbol id="icon-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="icon-local" viewBox="0 0 32 32">
+      <path stroke-width="2.9" d="M9 13V9a7 7 0 0 1 14 0v4"/>
+      <rect x="4" y="11" width="24" height="19" rx="5.5" fill="currentColor" stroke="none"/>
+      <path stroke="var(--local-cutout)" stroke-width="2.3" d="m10.6 22.1 1.3-3.6m2.35 6.85 3.5-9.7m2.35 6.85 1.3-3.6"/>
+    </symbol>
+    <symbol id="icon-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+    <symbol id="icon-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12.5" height="13" rx="2.5"/><path d="M15 5V4.5A1.5 1.5 0 0 0 13.5 3H5a2 2 0 0 0-2 2v8.5A1.5 1.5 0 0 0 4.5 15H5"/></symbol>
+    <symbol id="icon-save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+    <symbol id="icon-people" viewBox="0 0 24 24"><circle cx="9" cy="7.5" r="3.5"/><path d="M2.5 20v-1.2c0-3 2.6-5.1 6.5-5.1s6.5 2.1 6.5 5.1V20M15.3 4.3a3.5 3.5 0 0 1 0 6.5m2.8 3.5c2.2.9 3.4 2.5 3.4 4.6V20"/></symbol>
+  </svg>
+  <header class="header frame">
+    <button type="button" class="brand" id="home" data-label="home" data-title="home">
+      <svg aria-hidden="true" viewBox="0 0 36 36"><path d="M3 21l3-8"/><path d="M8 27l7-20"/><path d="M14 31l9-26"/><path d="M22 29l7-20"/><path d="M29 23l3-8"/></svg>
+      <span lang="en"><b>Instant</b> Voice to Text</span>
+    </button>
+    <div class="settings">
+      <button id="openDictionary" aria-haspopup="dialog" aria-controls="dictionaryDialog" data-title="personalDictionary" data-label="personalDictionary">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-2-2-6-2.5-10-1v14c4-1.5 8-1 10 1 2-2 6-2.5 10-1V5c-4-1.5-8-1-10 1Zm0 0v14M5.5 9H9m-3.5 3.5H8"/></svg>
+        <span data-text="dictionary"></span><small id="dictionaryCount" hidden></small>
+      </button>
+      <label class="device">
+        <svg aria-hidden="true"><use href="#icon-chip"/></svg>
+        <select id="backend" data-label="backend">
+          <option value="auto" data-text="automatic"></option>
+          <option value="cpu" data-text="cpuOnly"></option>
+        </select>
+        <svg aria-hidden="true"><use href="#icon-down"/></svg>
+      </label>
+      <div class="above">
+        <button id="again" class="outline" data-title="again"><svg aria-hidden="true"><use href="#icon-folder"/></svg><span data-text="again"></span></button>
+        <button id="stop" class="outline" data-title="stop"><svg aria-hidden="true"><use href="#icon-stop"/></svg><span data-text="stop"></span></button>
+      </div>
+      <fieldset class="themes">
+        <legend class="sr" data-text="theme"></legend>
+        <label data-title="system"><input type="radio" name="theme" value="auto" data-label="auto" checked><svg aria-hidden="true"><use href="#icon-auto"/></svg></label>
+        <label data-title="lightTheme"><input type="radio" name="theme" value="light" data-label="light"><svg aria-hidden="true"><use href="#icon-sun"/></svg></label>
+        <label data-title="darkTheme"><input type="radio" name="theme" value="dark" data-label="dark"><svg aria-hidden="true"><use href="#icon-moon"/></svg></label>
+      </fieldset>
+    </div>
+  </header>
+  <div class="drag-cue" role="status" hidden>
+    <svg aria-hidden="true"><use href="#icon-local"/></svg>
+    <strong id="dropTitle"></strong>
+    <p id="dropMessage"></p>
+    <p data-text="privacy"></p>
+  </div>
+  <main class="frame">
+    <section id="choose" aria-labelledby="title">
+      <div id="drop">
+        <div class="intro">
+          <h1 id="title" data-label="heading"><span data-text="audio"></span><svg aria-hidden="true" viewBox="0 0 83 64"><path d="M6 32h69M49 7l26 25-26 25"/></svg><span data-text="text"></span></h1>
+          <p class="local" id="localPromise">
+            <svg aria-hidden="true"><use href="#icon-local"/></svg>
+            <span data-text="localHeadline"></span>
+          </p>
+          <p id="privacy" data-text="privacy"></p>
+        </div>
+        <div class="model">
+          <p id="hint"><span data-text="dropHint"></span> <span class="sr" data-text="startHint"></span></p>
+          <div class="picker">
+            <svg aria-hidden="true"><use href="#icon-language"/></svg>
+            <label for="language" data-text="language"></label>
+            <select id="language" aria-describedby="modelStatus"></select>
+            <svg aria-hidden="true"><use href="#icon-down"/></svg>
+          </div>
+          <input type="file" id="audio" accept=".wav,.flac,.mp3,.m4a,.opus,.ogg,.mp4,.mov,audio/ogg,audio/wav,audio/flac,audio/mpeg,audio/mp4,video/mp4,video/quicktime" hidden>
+          <button id="browse" class="primary" aria-describedby="privacy hint formats">
+            <svg aria-hidden="true"><use href="#icon-folder"/></svg><span data-text="browse"></span>
+          </button>
+          <button id="record" class="outline" data-title="microphone" data-label="microphone" aria-describedby="privacy">
+            <svg aria-hidden="true"><use href="#icon-microphone"/></svg><span data-text="record"></span>
+          </button>
+          <div class="storage" role="status">
+            <span id="modelStatus"></span>
+            <button id="prepare" class="link" hidden><svg aria-hidden="true"><use href="#icon-save"/></svg><span id="prepareLabel" data-text="prepare"></span></button>
+          </div>
+        </div>
+        <div id="recorder" role="group" aria-labelledby="recordStatus" hidden>
+          <div class="mic-head">
+            <div class="mic-info"><span id="recordStatus" role="status"></span><span id="recordLanguage"></span></div>
+            <div id="recordMeter" hidden>
+              <span id="recordTime" role="timer" aria-live="off">00:00</span>
+              <svg viewBox="0 0 240 56" aria-hidden="true"><path id="recordWave"/></svg>
+              <button id="pauseRecording"><svg aria-hidden="true"><use href="#icon-pause"/></svg></button>
+            </div>
+          </div>
+          <div id="liveTranscript" hidden>
+            <div class="live-header">
+              <h2 id="liveHeading" data-text="liveTranscript"></h2>
+              <span id="liveSpeakerCount" role="status" hidden></span>
+              <span id="livePhrase" class="sr" role="status"></span>
+            </div>
+            <div id="livePane" role="region" aria-labelledby="liveHeading" tabindex="0">
+              <p id="liveStatus" role="status"></p>
+              <div id="liveText"></div>
+            </div>
+            <button id="liveFollow" class="outline" hidden>
+              <svg aria-hidden="true"><use href="#icon-down"/></svg><span data-text="followSpeech"></span>
+            </button>
+          </div>
+          <div class="mic-actions">
+            <button id="cancelRecording" class="link" data-text="cancel"></button>
+            <button id="finishRecording" class="primary" data-label="finishRecording" hidden>
+              <svg aria-hidden="true"><use href="#icon-stop"/></svg><span data-text="finishRecording"></span>
+            </button>
+          </div>
+        </div>
+        <canvas id="lights" aria-hidden="true"></canvas>
+      </div>
+      <p role="alert" id="problem" hidden></p>
+      <button id="example" class="example" type="button">
+        <svg class="panorama" aria-hidden="true" viewBox="295 0 305 200" preserveAspectRatio="xMidYMid slice"><use href="#night"/></svg>
+        <span class="book">
+          <strong id="bookTitle"></strong>
+          <span class="metadata"></span>
+        </span>
+        <span class="try"><span data-text="example"></span><svg aria-hidden="true"><use href="#icon-arrow"/></svg></span>
+      </button>
+    </section>
+    <section id="result" hidden aria-labelledby="filename">
+      <div id="timeline" role="group" data-label="player">
+        <audio id="player" preload="metadata" hidden></audio>
+        <div class="description">
+          <div class="source-name">
+            <h1 id="filename" tabindex="-1" dir="auto"></h1>
+            <button id="saveRecording" data-title="saveRecording" data-label="saveRecording" hidden>
+              <svg aria-hidden="true"><use href="#icon-save"/></svg>
+              <span>WAV</span>
+            </button>
+          </div>
+          <div class="state">
+            <span class="local" id="localProcessing" data-title="localProcessingHint">
+              <svg aria-hidden="true"><use href="#icon-local"/></svg>
+              <span data-text="localProcessing"></span>
+            </span>
+            <span id="status"><span id="phase" role="status"></span><span id="detail"></span></span>
+            <span id="windowTime" class="sr"></span>
+            <span id="engine" hidden></span>
+          </div>
+        </div>
+        <output id="multiplier" class="measure" data-title="rateHint" aria-live="off" hidden>
+          <span data-text="processing"></span>
+          <strong id="factor"></strong>
+          <span class="comparison">
+            <span class="sr" data-text="audio"></span>
+            <span id="audioAmount"></span>
+            <svg aria-hidden="true"><use href="#icon-arrow"/></svg>
+            <span class="sr" data-text="modelTimeCaption"></span>
+            <span id="modelTime"></span>
+          </span>
+        </output>
+        <output id="transfer" class="measure" aria-live="off" hidden>
+          <span data-text="speechModel"></span>
+          <strong id="received"></strong>
+          <span id="transferSize"></span>
+          <span id="downloadLight" aria-hidden="true" hidden></span>
+        </output>
+        <progress id="progress" aria-labelledby="phase"></progress>
+        <button id="back" data-title="back" data-label="back" disabled><svg aria-hidden="true"><use href="#icon-ten"/></svg></button>
+        <button id="play" data-title="play" data-label="play" aria-keyshortcuts="Space" disabled>
+          <svg class="start" aria-hidden="true"><use href="#icon-play"/></svg>
+          <svg class="pause" aria-hidden="true"><use href="#icon-pause"/></svg>
+        </button>
+        <button id="forward" data-title="forward" data-label="forward" disabled><svg aria-hidden="true"><use href="#icon-forward"/></svg></button>
+        <div class="track">
+          <button id="position" type="button" popovertarget="jump" aria-haspopup="dialog" data-title="goTo" disabled><span id="timeLabel">00:00</span></button>
+          <form id="jump" popover role="dialog" aria-labelledby="jumpTitle">
+            <label id="jumpTitle" for="jumpAt" data-text="goTo"></label>
+            <button type="button" id="closeJump" popovertarget="jump" popovertargetaction="hide" data-label="close"><svg aria-hidden="true"><use href="#icon-close"/></svg></button>
+            <div>
+              <input id="jumpAt" type="text" autocomplete="off" spellcheck="false" maxlength="12" enterkeyhint="go" aria-describedby="jumpHint jumpError" autofocus>
+              <button class="primary" type="submit" data-text="go"></button>
+            </div>
+            <p id="jumpHint" data-text="timeHint"></p>
+            <p id="jumpError" role="alert" hidden></p>
+          </form>
+          <div class="rail">
+            <svg id="wave" aria-hidden="true" preserveAspectRatio="none">
+              <defs><path id="waveBars"/></defs>
+              <use id="profile" href="#waveBars"/>
+              <use id="elapsed" href="#waveBars"/>
+            </svg>
+            <span id="needle" aria-hidden="true"></span>
+            <span id="hoverTime" aria-hidden="true"><strong id="previewTime"></strong><span id="previewWords" dir="auto"></span></span>
+            <input id="seek" data-label="seek" type="range" min="0" max="1" value="0" step="any" disabled>
+          </div>
+          <span id="length"></span>
+        </div>
+        <label class="rate">
+          <select id="speed" data-label="speed" disabled>
+            <option value="0.5"></option>
+            <option value="0.75"></option>
+            <option value="1" selected></option>
+            <option value="1.25"></option>
+            <option value="1.5"></option>
+            <option value="1.75"></option>
+            <option value="2"></option>
+          </select>
+          <svg aria-hidden="true"><use href="#icon-down"/></svg>
+        </label>
+      </div>
+      <p id="playError" role="alert" hidden></p>
+      <p id="notice" role="alert" hidden></p>
+      <div class="document">
+        <div class="tools">
+          <div class="text-info">
+            <h2 data-text="transcript"></h2>
+            <p id="statistics"></p>
+          </div>
+          <div class="voices" id="voiceWork" hidden>
+            <svg aria-hidden="true"><use href="#icon-people"/></svg>
+            <span id="voicePhase" role="status"></span>
+            <span id="voiceShort" aria-hidden="true"></span>
+            <span id="voiceValue"></span>
+            <button id="skipVoices" data-label="skipVoices" data-title="skipVoices"><svg aria-hidden="true"><use href="#icon-close"/></svg></button>
+          </div>
+          <button class="voices" id="manageSpeakers" hidden popovertarget="speakers" aria-haspopup="dialog" data-title="editSpeakers">
+            <svg aria-hidden="true"><use href="#icon-people"/></svg>
+            <span></span>
+            <svg aria-hidden="true"><use href="#icon-down"/></svg>
+          </button>
+          <span class="sr" id="speakerStatus" role="status"></span>
+          <div class="find" hidden>
+            <svg aria-hidden="true"><use href="#icon-search"/></svg>
+            <input id="query" type="search" maxlength="256" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-keyshortcuts="/" aria-controls="text" data-label="find">
+            <kbd aria-hidden="true">/</kbd>
+            <span id="counter" role="status"></span>
+            <button id="prev" data-label="previous" data-title="previous" disabled><svg aria-hidden="true"><use href="#icon-down"/></svg></button>
+            <button id="next" data-label="next" data-title="next" disabled><svg aria-hidden="true"><use href="#icon-down"/></svg></button>
+            <button id="clearQuery" data-label="clearSearch" data-title="clearSearch" hidden><svg aria-hidden="true"><use href="#icon-close"/></svg></button>
+            <span id="searchStatus" class="sr" role="status"></span>
+          </div>
+          <button id="searchAction" data-label="search" aria-controls="query" aria-expanded="false" hidden><svg aria-hidden="true"><use href="#icon-search"/></svg><svg aria-hidden="true"><use href="#icon-down"/></svg></button>
+          <div class="actions">
+            <button id="copy" data-title="copyText" data-label="copyText"><svg aria-hidden="true"><use href="#icon-copy"/></svg><span data-text="copy"></span></button>
+            <button id="save" class="primary" data-title="saveText" data-label="saveText"><svg aria-hidden="true"><use href="#icon-save"/></svg><span data-text="save"></span></button>
+            <span id="copyStatus" class="sr" role="status"></span>
+          </div>
+        </div>
+        <div id="quality" hidden>
+          <button id="reviewWords" aria-haspopup="dialog" aria-controls="wordDialog">
+            <span data-text="review"></span><b id="reviewCount"></b>
+          </button>
+          <span id="reviewHint"></span>
+          <button id="wer" type="button" hidden disabled aria-expanded="false" aria-controls="modelComparison" data-title="compareModels">
+            <span class="wer-label">WER</span>
+            <span id="werBefore" hidden></span><strong id="werValue" aria-live="polite"></strong>
+            <span class="sr" data-text="compareModels"></span>
+            <svg aria-hidden="true"><use href="#icon-down"/></svg>
+          </button>
+          <button id="improve" data-title="improveHint">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 4c1 6 3 8 9 9-6 1-8 3-9 9-1-6-3-8-9-9 6-1 8-3 9-9ZM19 2v6m-3-3h6"/></svg>
+            <span data-text="improve"></span>
+            <span class="undo-short" data-text="undoShort" aria-hidden="true"></span>
+          </button>
+        </div>
+        <figure id="modelComparison" hidden>
+          <figcaption id="comparisonTitle">
+            <span data-text="nativeTest"></span>
+            <span>RTX 4090 · CUDA</span>
+          </figcaption>
+          <table aria-labelledby="comparisonTitle">
+            <thead>
+              <tr>
+                <th scope="col" data-text="testModel"></th>
+                <th scope="col" data-text="testTime"></th>
+                <th scope="col" data-text="testSpeed"></th>
+                <th scope="col">WER ↓</th>
+              </tr>
+            </thead>
+            <tbody id="modelScores"></tbody>
+          </table>
+        </figure>
+        <div class="reading">
+          <div id="waiting" data-text="waiting"></div>
+          <button id="follow" hidden><svg aria-hidden="true"><use href="#icon-follow"/></svg><span data-text="follow"></span></button>
+          <article id="text" tabindex="0" data-label="readHint"></article>
+        </div>
+      </div>
+    </section>
+  </main>
+  <dialog id="dictionaryDialog" class="editor" aria-labelledby="dictionaryTitle">
+    <form id="dictionaryForm">
+      <div class="editor-title">
+        <h2 id="dictionaryTitle" data-text="personalDictionary"></h2>
+        <button type="button" data-dismiss data-label="closeEditor"><svg aria-hidden="true"><use href="#icon-close"/></svg></button>
+      </div>
+      <div id="dictionaryFields">
+        <p data-text="dictionaryInfo"></p>
+        <label for="dictionaryTerms" data-text="terms"></label>
+        <textarea id="dictionaryTerms" rows="4" dir="auto" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-describedby="dictionarySyntax" autofocus></textarea>
+        <p id="dictionarySyntax" data-text="dictionarySyntax"></p>
+        <section id="learned" hidden>
+          <h3 id="learnedTitle"></h3>
+          <p data-text="learnedHint"></p>
+          <ul id="learnedList"></ul>
+        </section>
+        <section id="history">
+          <label class="remember">
+            <input id="rememberHistory" type="checkbox" aria-describedby="historyHint">
+            <span data-text="rememberHistory"></span>
+          </label>
+          <p id="historyHint" data-text="historyHint"></p>
+          <details id="observed" hidden>
+            <summary><span id="observedTitle"></span><svg aria-hidden="true"><use href="#icon-down"/></svg></summary>
+            <input id="observedFilter" type="search" dir="auto" autocomplete="off" spellcheck="false" data-label="filterWords" hidden>
+            <div id="observedWords"></div>
+            <div class="word-actions">
+              <button type="button" id="moreWords" data-text="moreWords" hidden></button>
+              <button type="button" id="forgetHistory" data-text="forgetHistory"></button>
+            </div>
+          </details>
+        </section>
+      </div>
+      <p id="dictionaryError" role="alert" hidden></p>
+      <div class="editor-buttons">
+        <button type="button" data-dismiss class="outline" data-text="cancel"></button>
+        <button id="saveDictionary" class="primary" data-text="saveChanges"></button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="wordDialog" class="editor" aria-labelledby="wordTitle">
+    <form id="wordForm">
+      <div class="editor-title">
+        <h2 id="wordTitle" data-text="checkWord"></h2>
+        <button type="button" data-dismiss data-label="closeEditor"><svg aria-hidden="true"><use href="#icon-close"/></svg></button>
+      </div>
+      <div id="wordFields">
+        <div class="excerpt">
+          <button type="button" class="listen" id="listenWord" data-title="listen">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3l11 7-11 7z"/><path d="M6 4v12m8-12v12"/></svg><span></span>
+          </button>
+          <bdi id="wordContext"></bdi>
+        </div>
+        <div id="wordOptions" hidden>
+          <div class="choice-title">
+            <h3 id="choiceTitle" data-text="alternatives"></h3>
+            <span id="choiceStatus" role="status"></span>
+          </div>
+          <div id="wordChoices" role="group" aria-labelledby="choiceTitle" aria-live="polite" aria-busy="false"></div>
+        </div>
+      </div>
+      <div id="wordEntry">
+        <label for="wordValue" data-text="spelling"></label>
+        <input id="wordValue" type="text" dir="auto" required maxlength="96" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-describedby="wordSource learnHint" autofocus>
+        <p id="wordSource" hidden></p>
+        <p id="learnHint" data-text="learnHint"></p>
+        <p id="wordError" role="alert" hidden></p>
+      </div>
+      <div class="editor-buttons">
+        <button type="button" id="acceptWord" class="outline" data-text="keepWord"></button>
+        <button id="saveWord" class="primary" data-text="correct"></button>
+      </div>
+    </form>
+  </dialog>
+  <section id="speakers" popover role="dialog" aria-labelledby="speakerTitle">
+    <div class="voice-heading">
+      <h2 id="speakerTitle" data-text="participants"></h2>
+      <button id="closeSpeakers" data-label="closeSpeakers" popovertarget="speakers" popovertargetaction="hide"><svg aria-hidden="true"><use href="#icon-close"/></svg></button>
+    </div>
+    <p id="speakerTiming"></p>
+    <label class="voice-count" id="turnEdit" hidden><span></span><select id="turnSpeaker"></select></label>
+    <label class="voice-count"><span data-text="speakerTotal"></span><select id="speakerCount"></select></label>
+    <div class="voice-columns"><span data-text="speakerName"></span><span data-text="firstLine"></span></div>
+    <div id="speakerList"></div>
+    <label class="voice-visibility"><input type="checkbox" id="showSpeakers" checked><span data-text="showSpeakers"></span></label>
+  </section>
+  <footer class="frame">
+    <p id="formats">WAV, MP3, M4A, FLAC, Ogg Opus, MP4, MOV</p>
+    <details>
+      <summary><span id="about"></span> <svg aria-hidden="true"><use href="#icon-down"/></svg></summary>
+      <p data-text="privacyInfo"></p>
+      <p data-text="storageInfo"></p>
+      <p id="package"></p>
+      <button type="button" class="link" id="forget" hidden data-text="forget"></button>
+      <p id="speakerInfo" data-text="speakerInfo"></p>
+      <button type="button" class="link" id="forgetSpeakers" hidden data-text="forgetSpeakers"></button>
+      <p id="searchInfo" hidden></p>
+      <button type="button" class="link" id="saveSearch" hidden data-text="saveSearch"></button>
+      <button type="button" class="link" id="forgetSearch" hidden data-text="forgetSearch"></button>
+      <p data-text="deviceInfo"></p>
+      <p><a href="https://github.com/pfrankov/instant-stt" rel="noreferrer" target="_blank" data-text="code"></a> · <a href="https://huggingface.co/ai-sage/GigaAM-v4" rel="noreferrer" target="_blank">GigaAM v4</a> · <a href="https://www.gnu.org/licenses/gpl-3.0.html" rel="noreferrer" target="_blank">GPL-3.0-or-later</a></p>
+      <p id="credits"><a id="bookLink" rel="noreferrer" target="_blank"></a>. <span id="readers"></span> <a href="https://librivox.org/pages/public-domain/" rel="noreferrer" target="_blank" data-text="publicDomain"></a>.</p>
+    </details>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,50 @@
+# Instant Voice to Text
+
+[Open the app](https://pfrankov.github.io/instant-stt/) · [How recognition works](#recognition) · [Run locally](#run-locally) · [Benchmarks](docs/benchmarks.md)
+
+Drop an audio or video file onto the page, record your microphone or try one of the two one-hour books. Processing runs on your device. Your recording, transcript, corrections and searches stay in the browser.
+
+- Watch words appear as you speak. When you stop, keep the transcript and save the WAV.
+- Review multiple speakers, rename them and correct individual turns. A single voice reads as one document.
+- Click a timestamp to listen, double-click a word to edit it and use **Improve** for another pass. Your manual edits stay in place.
+- Search by text or meaning. Copy or save the transcript as TXT with timestamps.
+
+## Recognition
+
+The recording selector covers **94 languages and regional variants**. English and Russian share one [GigaAM v4 INT4 package](models/README.md) of 100.14 MB. The other 92 choices use their own multilingual speech packages. Only the selected model is requested. [Sources and licenses](NOTICE.md).
+
+The first pass uses WebGPU for the spectrogram, encoder and RNN-T decoder on supported devices. Automatic mode can run the same model on CPU with WebAssembly SIMD. On **Improve**, GigaAM re-encodes the file and searches up to five token histories. On GPU systems the encoder works on the next pair of windows while the CPU scores the current hypotheses. No new weights are required.
+
+The page starts preparing the speech package when you drag in a file, open the picker, start recording or choose a sample. Speaker detection uses an additional 29.8 MB. Semantic search downloads its language-specific model only on demand. Downloads are verified before use. The browser can reuse them on subsequent visits.
+
+**WAV, MP3, M4A, FLAC, Ogg Opus, MP4 and MOV** are supported. For MP4 and MOV, use AAC audio. Microphone access requires a secure origin and permission from the browser.
+
+## Run locally
+
+Use Node.js 24, stable Rust with rustup, curl and a browser with WebAssembly JSPI. Chrome is used in the browser checks. All commands run from this repository's root.
+
+```sh
+rustup target add wasm32-unknown-unknown
+npm ci
+npm run build
+npm start
+```
+
+Open the printed localhost address. The build verifies the [model release](https://github.com/pfrankov/instant-stt/releases/tag/gigaam-v4-int4-1) and caches the checkpoint under `.cache/`. The web server serves `dist/`. Model inference needs no backend, Python installation, API key or browser extension.
+
+To keep a copy on disk run `npm run standalone` and open `target/instant-stt.html`. While online, choose a recording language and click **Download now**. Open **Models and sample audio** to save the search model too. Reopen the same file in the same browser profile for offline use. The standalone HTML embeds both examples and the runtime, with model weights stored separately.
+
+## Verify
+
+```sh
+npm test
+cargo test --locked
+node tests/browser.mjs --smoke
+node tests/browser.mjs
+node tests/streams.mjs
+node tests/microphone.mjs
+```
+
+The smoke test uses a real CPU transcription. The full browser tests use hardware WebGPU and fetch the pinned weights. The last two commands require FFmpeg. The microphone test feeds a local two-speaker recording to Chromium's test capture device. Pass `--public` to these browser checks to exercise the deployed app. [Verification scenarios in Russian](docs/scenarios.ru.md).
+
+Pushes to `main` rebuild, test and publish the site through [GitHub Actions](.github/workflows/pages.yml). The model archive remains a separate asset.

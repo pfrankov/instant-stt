@@ -1,0 +1,340 @@
+import catalog from './catalog.js';
+import { check, download, downloadSpeech, selectModel, unpack } from './weights.js';
+import {rankModelFor} from './rank-models.js';
+
+export const languages = Object.freeze(catalog.models.flatMap(m => m.languages));
+export const modelFor = language => selectModel(catalog, language);
+export const cacheLimit = 4;
+let database;
+const sessions = new Map(); // Only when the browser refuses persistent storage.
+const transfers = new Map();
+const keyFor = file => file.gzipSha256 ?? file.sha256;
+const groupFor = file => file.gzipSha256 ? 'recent' : file.name;
+
+// Distinguish optional file failures from cancellation and from errors in a
+// caller's progress callback. No unverified data is ever returned.
+export class ModelFileError extends Error {}
+
+function open() {
+  return database ??= new Promise((resolve, reject) => {
+    const request = indexedDB.open('instant-stt-models', 1);
+    const timer = setTimeout(() => reject(Error('Model storage unavailable')), 5000);
+    request.onupgradeneeded = () => {
+      request.result.createObjectStore('weights');
+      request.result.createObjectStore('usage');
+    };
+    request.onerror = () => {
+      clearTimeout(timer);
+      reject(request.error);
+    };
+    request.onsuccess = () => {
+      clearTimeout(timer);
+      const db = request.result;
+      db.onversionchange = () => { db.close(); database = null; };
+      resolve(db);
+    };
+  });
+}
+
+async function read(key, onlyKey) {
+  const db = await open();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('weights');
+    const store = tx.objectStore('weights');
+    const query = onlyKey ? store.getKey(key) : store.get(key);
+    tx.oncomplete = () => resolve(query.result);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+// Keep verified, ready-to-use bytes under the download's immutable digest.
+// Only the four speech slots need recency updates. Other groups own one key.
+async function update(key, operation, bytes, group) {
+  const db = await open();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(['weights', 'usage'], 'readwrite');
+    const weights = tx.objectStore('weights');
+    const usage = tx.objectStore('usage');
+    const order = usage.get(group);
+    order.onsuccess = () => {
+      if (operation === 'touch' && order.result?.[0] === key) return;
+      const recent = (order.result ?? []).filter(id => id !== key);
+      if (operation === 'remove') weights.delete(key);
+      else {
+        if (operation === 'save') weights.put(bytes, key);
+        else if (!order.result?.includes(key)) return; // deleted in another tab
+        recent.unshift(key);
+      }
+      for (const id of recent.splice(group === 'recent' ? cacheLimit : 1)) weights.delete(id);
+      usage.put(recent, group);
+    };
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+export async function modelState(language) {
+  const files=[modelFor(language),rankModelFor(language)].filter(Boolean);
+  const states=await Promise.all(files.map(f=>cacheState(keyFor(f))));
+  return states.includes('missing')?'missing':states.includes('session')?'session':'saved';
+}
+
+export async function cacheState(key) {
+  if (sessions.has(key)) return 'session';
+  return await read(key, true).catch(() => null) ? 'saved' : 'missing';
+}
+
+export async function groupState(files) {
+  const states = await Promise.all(files.map(f => cacheState(keyFor(f))));
+  if (states.every(state => state === 'missing')) return 'missing';
+  if (states.includes('missing')) return 'partial';
+  return states.includes('session') ? 'session' : 'saved';
+}
+
+export async function forgetModel(language) {
+  const speech=modelFor(language);
+  await Promise.all([
+    forgetWeights(speech.gzipSha256,'recent'),
+    ...speech.languages.map(rankModelFor).filter(Boolean).map(f=>forgetWeights(f.sha256,f.name))
+  ]);
+}
+
+export async function forgetWeights(key, group) {
+  if (!sessions.delete(key)) await update(key, 'remove', undefined, group);
+}
+
+export function loadModel(language, options = {}) {
+  return loadWeights(modelFor(language), options);
+}
+
+// A failed picker request may already be gone from transfers by the time
+// the user selects a file. Do not pay for a second timeout on that gesture.
+const retryRankAt = new Map();
+const resumeRanking = () => retryRankAt.clear();
+
+export async function preloadRanking(file, options) {
+  if (retryRankAt.get(file) > performance.now()) return;
+  try {
+    await prepareWeight(file, options);
+  } catch (error) {
+    if (error instanceof ModelFileError) {
+      retryRankAt.set(file, performance.now() + 30000);
+      addEventListener('online', resumeRanking, {once:true});
+    }
+    throw error;
+  }
+}
+
+export async function loadRanking(language, options) {
+  const file=rankModelFor(language);
+  if (!file) return;
+  // A manual save or another tab may already have repaired the cache.
+  if (retryRankAt.get(file) > performance.now() && !transfers.has(keyFor(file))) {
+    options = {...options, cachedOnly:true};
+  }
+  const raw=await loadWeights(file,options);
+  if (raw) retryRankAt.delete(file);
+  return raw?.subarray(512); // A cache-only read may find no table.
+}
+
+// A file gesture only needs to fill missing slots. Do not read every
+// saved model into memory when the recognizer already owns its buffers.
+export function prepareWeight(file, {signal, onProgress, verifyCache, missing, headStart}) {
+  signal.throwIfAborted();
+  const options = {signal, onProgress, saveOnly:true, verifyCache, headStart};
+  // A miss from the displayed size calculation lets fetch run in the
+  // click handler, before the native dialog can suspend the page.
+  if (missing && !sessions.has(keyFor(file))) return acquire(file, options);
+  return loadWeights(file, options);
+}
+
+async function verified(spec, bytes) {
+  try {
+    await check(bytes, spec.size, spec.sha256);
+  } catch (error) {
+    throw new ModelFileError(error.message, {cause:error});
+  }
+  return bytes;
+}
+
+// Both speaker analysis and semantic search load a pair of raw files.
+// Each file owns a cache slot, regardless of download completion order.
+export function loadFiles(files, signal, onProgress, { cachedOnly = false, saveOnly = false, speech } = {}) {
+  // The recording may have been selected while its speech pack was still
+  // on the wire. Only the associated speaker downloads yield to that pack.
+  const headStart = speech && transfers.get(keyFor(speech))?.headStart;
+  const received = files.map(() => 0);
+  const total = files.reduce((n, file) => n + file.size, 0);
+  return Promise.all(files.map((file, i) => loadWeights(file, {
+    signal, cachedOnly, saveOnly, headStart, verifyCache:true,
+    onProgress(data) {
+      signal.throwIfAborted();
+      if (data.type === 'verifying') received[i] = file.size;
+      if (data.type !== 'download') return;
+      received[i] = data.loaded;
+      onProgress?.({ type:'download', loaded:received.reduce((n, size) => n + size, 0), total });
+    }
+  })));
+}
+
+async function loadWeights(spec, options) {
+  const {signal, onProgress, cachedOnly, saveOnly} = options;
+  const key = keyFor(spec), group = groupFor(spec);
+  signal?.throwIfAborted();
+  if (!cachedOnly && transfers.has(key)) return acquire(spec, options);
+  const local = sessions.has(key);
+  const onlyKey = saveOnly && !options.verifyCache;
+  const cached = local ? sessions.get(key) : await read(key, onlyKey).catch(() => null);
+  signal?.throwIfAborted();
+  if (cached) {
+    onProgress?.({ type: 'verifying', cached: true });
+    if (onlyKey) return;
+    try {
+      // Upgrade a saved archive in place on its first use, even offline.
+      // All subsequent opens check the pinned SHA-256 of the unpacked bytes.
+      const archive = spec.gzipSize && cached.byteLength === spec.gzipSize;
+      const raw = archive ? await unpack(spec, cached, signal) : await verified(spec, cached);
+      signal?.throwIfAborted();
+      if (local && saveOnly && options.verifyCache) {
+        // Storage may have become available since a session-only download.
+        // Keep the verified copy if this explicit save still exceeds quota.
+        await update(key, 'save', raw, group).then(() => sessions.delete(key), () => {});
+      } else if (!local && group === 'recent') {
+        await update(key, archive ? 'save' : 'touch', raw, group).catch(() => {});
+      }
+      // A consumer can transfer its buffer into a worker. Keep session
+      // storage independent even when the browser denies IndexedDB.
+      if (saveOnly) return;
+      return local ? raw.slice() : raw;
+    } catch (error) {
+      signal?.throwIfAborted();
+      await forgetWeights(key, group).catch(() => {});
+      // An explicit save can replace a damaged local auxiliary file once.
+      // A bad network response still rejects and is never stored.
+      if (!saveOnly || cachedOnly || spec.gzipSha256 || !(error instanceof ModelFileError)) throw error;
+      signal?.throwIfAborted();
+    }
+  }
+  if (cachedOnly) return null;
+  return acquire(spec, options);
+}
+
+// A picker, a replacement drop and a worker may all need the same file.
+// Share the fetch, verification and cache write. Each consumer can leave
+// independently, and a late subscriber sees the current byte count.
+function acquire(spec, {signal, onProgress, saveOnly, headStart}) {
+  const key = keyFor(spec);
+  let job = transfers.get(key);
+  const first = !job;
+  if (first) {
+    job = { controller:new AbortController(), clients:new Set(), readers:0, headStart };
+    transfers.set(key, job);
+  }
+  return new Promise((resolve, reject) => {
+    function leave() {
+      if (!job.clients.delete(client)) return;
+      signal?.removeEventListener('abort', cancel);
+      if (!saveOnly) job.readers--;
+      if (!job.clients.size && transfers.get(key) === job) {
+        transfers.delete(key);
+        job.controller.abort();
+      }
+    }
+    function cancel() {
+      leave();
+      reject(signal.reason);
+    }
+    const client = {
+      saveOnly,
+      progress(data) {
+        try { onProgress?.(data); }
+        catch (error) { leave(); reject(error); }
+      },
+      finish(raw, error) {
+        leave();
+        if (error) reject(error);
+        // Workers transfer ownership. Only simultaneous readers need copies.
+        else resolve(saveOnly ? undefined : job.readers ? raw.slice() : raw);
+      }
+    };
+    job.clients.add(client);
+    if (!saveOnly) job.readers++;
+    signal?.addEventListener('abort', cancel, {once:true});
+    if (!first) return client.progress(job.latest);
+    function finish(raw, error) {
+      if (transfers.get(key) === job) transfers.delete(key);
+      for (const item of job.clients) item.finish(raw, error);
+    }
+    function deliverVerified(raw) {
+      // During a file gesture one client owns the cache write. A waiting
+      // worker can already use its own transferable, verified buffer.
+      // Avoid an extra checkpoint on devices with limited or unknown RAM.
+      if (!(navigator.deviceMemory >= 8) || job.readers !== 1 || job.clients.size < 2) return;
+      for (const item of job.clients) {
+        if (!item.saveOnly) item.finish(raw.slice());
+      }
+    }
+    const priority = spec.name.startsWith('rank-') ? 'high' : saveOnly && spec.name.startsWith('search-') ? 'low' : 'auto';
+    fetchAndSave(spec, job.controller.signal, data => {
+      job.latest = data;
+      for (const item of job.clients) item.progress(data);
+    }, priority, headStart, deliverVerified).then(raw => finish(raw), error => finish(null, error));
+  });
+}
+
+// A stalled optional host must not hold speech behind the main download
+// timeout. A progressing transfer can still use the full network budget.
+async function downloadAuxiliary(spec, signal, progress, priority, headStart) {
+  const idle = spec.name.startsWith('rank-') ? 3000 : 15000;
+  const stalled = new AbortController();
+  let last = performance.now(), timer = setTimeout(checkProgress, idle);
+  function checkProgress() {
+    const remaining = last + idle - performance.now();
+    if (remaining > 0) timer = setTimeout(checkProgress, remaining);
+    else stalled.abort(new DOMException('Model transfer stalled', 'TimeoutError'));
+  }
+  try {
+    return await download(spec, AbortSignal.any([signal, stalled.signal]), (n, total) => {
+      last = performance.now();
+      progress(n, total);
+    }, priority, headStart?.start());
+  } catch (error) {
+    signal.throwIfAborted();
+    throw new ModelFileError(error.message, {cause:error});
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchAndSave(spec, signal, onProgress, priority, headStart, deliverVerified) {
+  const key = keyFor(spec), group = groupFor(spec);
+  // Report the start of an actual request even if its first byte is slow.
+  let percent = 0;
+  onProgress({ type: 'download', loaded: 0, total: spec.gzipSize ?? spec.size });
+  function progress(loaded, total) {
+    // A slow link may need seconds for one percent. The scheduler needs
+    // the actual chunk cadence even when the UI percentage is unchanged.
+    if (spec.gzipSha256) headStart?.progress(loaded, total);
+    const now = Math.floor(100 * loaded / total);
+    if (now !== percent) onProgress({ type: 'download', loaded, total });
+    percent = now;
+  }
+  const bytes = spec.gzipSha256
+    ? await downloadSpeech(spec, signal, progress)
+    : await downloadAuxiliary(spec, signal, progress, priority, headStart);
+  signal?.throwIfAborted();
+  onProgress({ type: 'verifying', cached: false });
+  const raw = spec.gzipSha256 ? bytes : await verified(spec, bytes);
+  signal?.throwIfAborted();
+  if (group === 'recent') {
+    for (const item of catalog.models) sessions.delete(item.gzipSha256);
+  }
+  deliverVerified(raw);
+  try {
+    await update(key, 'save', raw, group);
+  } catch {
+    // IndexedDB may be unavailable e.g. in private or file:// contexts.
+    sessions.set(key, raw.slice());
+  }
+  return raw;
+}
