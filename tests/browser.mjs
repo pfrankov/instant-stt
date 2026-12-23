@@ -86,7 +86,28 @@ try{
     assert.equal(await el('example').isVisible(),code==='en'||code==='ru');
     assert.equal((await el('package').textContent()).includes('GigaAM'),['en','ru'].includes(code));
   }
-  if(smoke){
+  if(offline&&smoke){
+    // The portable HTML includes its worker and runtime. Exercise the actual
+    // controls after a disconnected reload, without importing a sibling SDK.
+    await el('prepare').click();
+    await page.waitForFunction(()=>document.querySelector('#prepare').hidden||
+      !document.querySelector('#problem').hidden,null,{timeout:180000});
+    assert.ok(await el('problem').isHidden(),await el('problem').textContent());
+    const count=requests.length;
+    await page.context().setOffline(true);
+    await page.reload();
+    await el('modelStatus').filter({hasText:'Модели в кеше браузера'}).waitFor();
+    await el('backend').selectOption('cpu');
+    await el('audio').setInputFiles('tests/fixtures/ru.wav');
+    await waitForResult(page,{timeout:60000});
+    assert.equal(await el('engine').innerText(),'CPU · WASM');
+    assert.match(await el('text').innerText(),/полчаса/i);
+    await el('improve').click();
+    await page.locator('#improve[data-mode="undo"]').waitFor({timeout:60000});
+    assert.match(await el('text').innerText(),/полчаса/i);
+    assert.equal(requests.length,count);
+    console.log('Offline CPU transcription and review passed');
+  }else if(smoke){
     const result=await page.evaluate(async()=>{
       const {modelFor,languages}=await import('./transcriber.js');
       const files=languages.map(lang=>[lang,modelFor(lang).name]);
@@ -188,8 +209,15 @@ try{
   assert.deepEqual(issues,[]);
   console.log('PASS',site.url,browser.version(),smoke?'smoke':'both books');
 }catch(error){
-  await capture('failure');
-  console.error(await page.evaluate(()=>Object.fromEntries(['problem','notice','phase','modelStatus','werValue','reviewHint','engine'].map(id=>[id,document.getElementById(id)?.textContent]))));
+  // A lost tab should not mask the first browser or assertion failure.
+  if(!page.isClosed()){
+    try{
+      await capture('failure');
+      console.error(await page.evaluate(()=>Object.fromEntries(
+        ['problem','notice','phase','modelStatus','werValue','reviewHint','engine']
+          .map(id=>[id,document.getElementById(id)?.textContent]))));
+    }catch(details){console.error('Page diagnostics unavailable',details.message);}
+  }
   throw error;
 }finally{
   await browser.close();

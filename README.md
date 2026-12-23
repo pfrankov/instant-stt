@@ -32,7 +32,7 @@ npm start
 
 Open the printed localhost address. The build verifies the [model release](https://github.com/pfrankov/instant-stt/releases/tag/gigaam-v4-int4-1) and caches the checkpoint under `.cache/`. The web server serves `dist/`. Model inference needs no backend, Python installation, API key or browser extension.
 
-To keep a copy on disk run `npm run standalone` and open `target/instant-stt.html`. While online, choose a recording language and click **Download now**. Open **Models and sample audio** to save the search model too. Reopen the same file in the same browser profile for offline use. The standalone HTML embeds both examples and the runtime, with model weights stored separately.
+To keep a copy on disk run `npm run standalone` and open `target/instant-stt.html`. While online, choose a recording language and click **Download now**. Open **Models and sample audio** to save the search model too. Reopen the same file in the same browser profile for offline use. The standalone HTML embeds both examples and the runtime, with model weights stored separately. After building it, run `node tests/browser.mjs --standalone --smoke` to verify that a saved model transcribes and reviews a file on CPU after a disconnected reload.
 
 ## Verify
 
