@@ -8,10 +8,11 @@ The [video with sound](https://github.com/pfrankov/instant-stt#instant-voice-to-
 
 The [speed multiplier](../README.md#instant-voice-to-text) uses active recognition time. The timings below start when the user clicks **Transcribe sample** and end when each result first appears on screen.
 
-| Device | First words | Both speakers | WER displayed |
-|---|---:|---:|---:|
-| MacBook Pro (M4 Pro) | 0.63 s | 11.53 s | 11.56 s |
-| Windows (RTX 4090) | 0.38 s | 4.12 s | 4.17 s |
+| Timing | M4 Pro | RTX 4090 |
+|---|---:|---:|
+| First words | 0.63 s | 0.38 s |
+| Both speakers | 11.53 s | 4.12 s |
+| WER shown | 11.56 s | 4.17 s |
 
 The exported transcripts matched word for word and had identical timestamps. They differed by two commas. Each had 205 word errors against 9,315 reference words (**2.20% WER**).
 
