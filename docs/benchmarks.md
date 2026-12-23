@@ -2,11 +2,18 @@
 
 ## Browser demo
 
-![Instant Voice to Text transcribes White Nights, finds two speakers, jumps to the second voice at 28:18 and saves a timestamped transcript.](https://github.com/user-attachments/assets/48a9a089-e500-49e1-b689-ff05b42a8157)
+![Instant Voice to Text on a MacBook Pro with M4 Pro transcribes White Nights at 336× real time, then jumps to the second reader at 28:18.](https://github.com/user-attachments/assets/cba125cc-dd09-4b5c-9f1f-400958fd47f2)
 
-The [video with sound](https://github.com/pfrankov/instant-stt#instant-voice-to-text) shows a single first pass in Chrome 159 on Windows with WebGPU on a GeForce RTX 4090. The English models (79.97 MB) were already cached. The video keeps the full processing interval at normal speed.
+The [video with sound](https://github.com/pfrankov/instant-stt#instant-voice-to-text) and GIF show the MacBook Pro run. It used an Apple M4 Pro with 16 GPU cores and 24 GB of unified memory. Both computers ran the same one-hour sample once after warm-up in Chrome 159 with WebGPU. The English models (79.97 MB) were already cached.
 
-The first words appeared **0.38 s** after the click. The app showed both speakers at **4.12 s** and the score at **4.17 s**. Active speech recognition took **2.63 s** for 3,600 seconds of audio, or **1,369× real time**. The exported TXT had 205 word errors against 9,315 reference words (**2.20% WER**).
+The [speed multiplier](../README.md#instant-voice-to-text) uses active recognition time. The timings below start when the user clicks **Transcribe sample** and end when each result first appears on screen.
+
+| Device | First words | Both speakers | WER displayed |
+|---|---:|---:|---:|
+| MacBook Pro (M4 Pro) | 0.63 s | 11.53 s | 11.56 s |
+| Windows (RTX 4090) | 0.38 s | 4.12 s | 4.17 s |
+
+The exported transcripts matched word for word and had identical timestamps. They differed by two commas. Each had 205 word errors against 9,315 reference words (**2.20% WER**).
 
 [White Nights on LibriVox](../NOTICE.md#one-hour-recordings) was read by Jennifer Anne Shivel and Bill Boerst. The video uses [Cosmic Glow by Andrewkn](https://freesound.org/people/Andrewkn/sounds/391438/) (CC0).
 

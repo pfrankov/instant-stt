@@ -4,9 +4,14 @@
 
 Drop an audio or video file onto the page, record your microphone or try one of the two one-hour books. Processing runs on your device. Your recording, transcript, corrections and searches stay in the browser.
 
-https://github.com/user-attachments/assets/763f86ef-bd6d-4c2e-a214-4cc87d88ba7c
+https://github.com/user-attachments/assets/4b6c5946-f774-4a7c-a986-34aef6335e83
 
-One hour of *White Nights* took **2.63 s of model time** (**1,369× real time**, **2.20% WER**) in Chrome with WebGPU on an RTX 4090. [Watch the GIF and see the full timings](docs/benchmarks.md#browser-demo).
+The video shows the MacBook Pro run at its original speed. Both devices transcribed the same hour of *White Nights* in Chrome using WebGPU and cached models. [Watch the GIF and see the full timings](docs/benchmarks.md#browser-demo).
+
+| Device | Model time | Speed | WER |
+|---|---:|---:|---:|
+| MacBook Pro (M4 Pro) | 10.71 s | **336×** | 2.20% |
+| Windows (RTX 4090) | 2.63 s | **1,369×** | 2.20% |
 
 - Watch words appear as you speak. When you stop, keep the transcript and save the WAV.
 - Review multiple speakers, rename them and correct individual turns. A single voice reads as one document.
