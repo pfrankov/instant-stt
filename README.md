@@ -4,14 +4,16 @@
 
 Drop an audio or video file onto the page, record your microphone or try one of the two one-hour books. Processing runs on your device. Your recording, transcript, corrections and searches stay in the browser.
 
-https://github.com/user-attachments/assets/4b6c5946-f774-4a7c-a986-34aef6335e83
+https://github.com/user-attachments/assets/e1c7fad0-e86f-4b28-b142-43137c62c42e
 
-The video shows the MacBook Pro run at its original speed. The Mac and the Windows PC transcribed the same hour of *White Nights* in Chrome using WebGPU and cached models. [Watch the GIF and see the full timings](docs/benchmarks.md#browser-demo).
+The video shows the MacBook Pro run at its original speed. The first words appeared **0.31 seconds** after the click. Both speakers and the word error rate were on screen by **10.44 seconds**. [Watch the GIF and see the full timings](docs/benchmarks.md#browser-demo).
+
+Both computers transcribed the same hour of *White Nights* in Chrome with WebGPU and cached models. Speed is audio length divided by model time.
 
 | Metric | M4 Pro | RTX 4090 |
 |---|---:|---:|
-| Model time | 10.71 s | 2.63 s |
-| Speed | **336×** | **1,369×** |
+| Model time | 9.55 s | 2.63 s |
+| Speed | **377×** | **1,369×** |
 | WER | 2.20% | 2.20% |
 
 - Watch words appear as you speak. When you stop, keep the transcript and save the WAV.
@@ -31,7 +33,9 @@ The first model download is **80.63 MB for Russian** or **79.97 MB for English**
 
 ## Run locally
 
-For a prebuilt copy, download the [site and sources](https://github.com/pfrankov/instant-stt/releases/download/gigaam-v4-compact-1/instant-stt-compact.zip), unzip it, and run `node scripts/serve.mjs` inside `instant-stt` with Node.js 22 or later. The archive includes the speech model. Other models are fetched on first use.
+**Single HTML file.** [Download instant-stt.html](https://github.com/pfrankov/instant-stt/releases/download/v0.2.0/instant-stt.html) and open it in Chrome. Both examples are built in. While online, choose a recording language and click **Download now**. To save the search model too, open **Models and sample audio**. Reopen the same file in the same browser profile for offline use.
+
+**Local site.** Download the [site and sources](https://github.com/pfrankov/instant-stt/releases/download/v0.2.0/instant-stt-compact.zip), unzip it and run `node scripts/serve.mjs` inside `instant-stt` with Node.js 22 or later. The archive includes the English and Russian speech model. Other models are fetched on first use.
 
 To build from source, use Node.js 24, stable Rust with rustup, curl and a browser with WebAssembly JSPI. Chrome is used in the browser checks. All commands run from this repository's root.
 
@@ -44,7 +48,7 @@ npm start
 
 Open the printed localhost address. The build verifies the [model release](https://github.com/pfrankov/instant-stt/releases/tag/gigaam-v4-compact-1) and caches the checkpoint under `.cache/`. The web server serves `dist/`. Model inference needs no backend, Python installation, API key or browser extension.
 
-To keep a copy on disk run `npm run standalone` and open `target/instant-stt.html`. While online, choose a recording language and click **Download now**. Open **Models and sample audio** to save the search model too. Reopen the same file in the same browser profile for offline use. The standalone HTML embeds both examples and the runtime, with model weights stored separately. After building it, run `node tests/browser.mjs --standalone --smoke` to verify that a saved model transcribes and reviews a file on CPU after a disconnected reload.
+Run `npm run standalone` to build `target/instant-stt.html`. Then run `node tests/browser.mjs --standalone --smoke` to verify that a saved model transcribes and reviews a file on CPU after a disconnected reload.
 
 ## Verify
 

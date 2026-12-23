@@ -2,17 +2,17 @@
 
 ## Browser demo
 
-![Instant Voice to Text on a MacBook Pro with M4 Pro transcribes White Nights at 336× real time, then jumps to the second reader at 28:18.](https://github.com/user-attachments/assets/cba125cc-dd09-4b5c-9f1f-400958fd47f2)
+![Instant Voice to Text on a MacBook Pro with M4 Pro transcribes White Nights at 377× real time, then jumps to the second reader at 28:18.](https://github.com/user-attachments/assets/17c187fb-fb28-4d74-89a9-8b4e47e2093b)
 
-The [video with sound](https://github.com/pfrankov/instant-stt#instant-voice-to-text) and GIF show the MacBook Pro run. It used an Apple M4 Pro with 16 GPU cores and 24 GB of unified memory. Both computers ran the same one-hour sample once after warm-up in Chrome 159 with WebGPU. The English models (79.97 MB) were already cached.
+The [video with sound](https://github.com/pfrankov/instant-stt#instant-voice-to-text) and GIF show the median of three recorded first passes on a MacBook Pro with an Apple M4 Pro, 16 GPU cores and 24 GB of unified memory. Model times were 9.51, 9.55 and 9.66 seconds. The RTX 4090 timings come from the original Windows recording. Both machines used the same hour of *White Nights* in Chrome 159 with WebGPU and cached English models (79.97 MB).
 
 The [speed multiplier](../README.md#instant-voice-to-text) uses active recognition time. The timings below start when the user clicks **Transcribe sample** and end when each result first appears on screen.
 
 | Timing | M4 Pro | RTX 4090 |
 |---|---:|---:|
-| First words | 0.63 s | 0.38 s |
-| Both speakers | 11.53 s | 4.12 s |
-| WER shown | 11.56 s | 4.17 s |
+| First words | 0.31 s | 0.38 s |
+| Both speakers | 10.41 s | 4.12 s |
+| WER shown | 10.44 s | 4.17 s |
 
 The exported transcripts matched word for word and had identical timestamps. They differed by two commas. Each had 205 word errors against 9,315 reference words (**2.20% WER**).
 
