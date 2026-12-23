@@ -63,6 +63,10 @@ try {
   });
   await p.goto(site.url);
   const el=id=>p.locator('#'+id);
+  if(process.argv.includes('--warm')){
+    await el('prepare').click();
+    await el('modelStatus').filter({hasText:'Models saved in this browser'}).waitFor({timeout:180000});
+  }
   await p.evaluate(()=>{
     const timing=window.timing={};
     document.getElementById('record').addEventListener('click',()=>timing.click=performance.now());
@@ -124,6 +128,6 @@ try {
   console.log('Live microphone and Chrome tab, two readers, video stopped, mixed mono WAV and TXT parity passed');
 } finally {
   await browser?.close();
-  site?.server.close();
+  site?.server?.close();
   await rm(dir,{recursive:true,force:true});
 }

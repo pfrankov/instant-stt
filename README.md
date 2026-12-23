@@ -74,6 +74,8 @@ node tests/recording-permissions.mjs
 node tests/device-audio.mjs
 ```
 
-The smoke test uses CPU transcription and interrupts one speaker download locally. The full browser tests use hardware WebGPU. The last five commands require FFmpeg. The device audio test plays one reader through Chrome’s test microphone and the other through a separate local tab. It checks live speaker labels, tab closure and the transcript after reloading the mixed WAV. Pass `--public` to the browser, streams, microphone or device audio test to check Pages. [Verification scenarios in Russian](docs/scenarios.ru.md).
+The smoke test uses CPU transcription and interrupts one speaker download locally. The full browser tests use hardware WebGPU. The last five commands require FFmpeg. Pass `--public` to the browser, streams, microphone or device audio test to check Pages.
+
+The device audio test plays one reader through Chrome’s test microphone and the other through a separate local tab. It checks live speaker labels, tab closure and the transcript after reloading the mixed WAV. Run `node tests/device-audio.mjs --public --warm` to measure a recording with saved models. Omit `--warm` to include the first download. [Verification scenarios in Russian](docs/scenarios.ru.md).
 
 Pushes to `main` rebuild, test and publish the site through [GitHub Actions](.github/workflows/pages.yml). The model archive remains a separate asset.
