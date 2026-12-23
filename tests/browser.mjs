@@ -117,6 +117,30 @@ try{
     assert.equal(result.english.url,result.russian.url);
     assert.notEqual(result.uk.url,result.russian.url);
     assert.equal(result.files.filter(([,name])=>name==='GigaAM v4 INT4').length,2);
+    const migration=await page.evaluate(async()=>{
+      const {modelFor,cacheState}=await import('./models.js');
+      const current=modelFor('ru'),neighbour=modelFor('fr').archiveSha256;
+      const key=current.archiveSha256,old=current.replaces;
+      if(!old||key===old)throw Error('Invalid archive transition');
+      await cacheState(key);
+      const db=await new Promise((resolve,reject)=>{
+        const open=indexedDB.open('instant-stt-models',1);
+        open.onsuccess=()=>resolve(open.result);
+        open.onerror=()=>reject(open.error);
+      });
+      try{
+        await new Promise((resolve,reject)=>{
+          const tx=db.transaction(['usage','weights'],'readwrite');
+          const store=tx.objectStore('weights');
+          store.put(new Uint8Array(4),old);
+          store.put(new Uint8Array(1),neighbour);
+          tx.objectStore('usage').put([old,neighbour],'recent');
+          tx.oncomplete=resolve;
+          tx.onabort=()=>reject(tx.error);
+        });
+        return {key,old,neighbour};
+      }finally{db.close();}
+    });
     const picker=await page.evaluateHandle(()=>document.body.appendChild(document.createElement('input')));
     await picker.evaluate(n=>{n.type='file';n.hidden=true;});
     await picker.asElement().setInputFiles('tests/fixtures/ru.wav');
@@ -133,6 +157,11 @@ try{
       assert.equal(device,'CPU');
       assert.match(text,/полчаса/i);
     }
+    const slots=await page.evaluate(async ({key,old,neighbour})=>{
+      const {cacheState}=await import('./models.js');
+      return Promise.all([key,old,neighbour].map(cacheState));
+    },migration);
+    assert.deepEqual(slots,['saved','missing','saved']);
     console.log('WASM',JSON.stringify(measured));
   }else{
     for(const lang of ['ru','en']){

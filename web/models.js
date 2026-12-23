@@ -8,8 +8,8 @@ export const cacheLimit = 4;
 let database;
 const sessions = new Map(); // Only when the browser refuses persistent storage.
 const transfers = new Map();
-const keyFor = file => file.gzipSha256 ?? file.sha256;
-const groupFor = file => file.gzipSha256 ? 'recent' : file.name;
+const keyFor = file => file.archiveSha256 ?? file.sha256;
+const groupFor = file => file.archiveSha256 ? 'recent' : file.name;
 
 // Distinguish optional file failures from cancellation and from errors in a
 // caller's progress callback. No unverified data is ever returned.
@@ -58,7 +58,12 @@ async function update(key, operation, bytes, group) {
     const order = usage.get(group);
     order.onsuccess = () => {
       if (operation === 'touch' && order.result?.[0] === key) return;
-      const recent = (order.result ?? []).filter(id => id !== key);
+      // The previous bilingual archive has different weights. Retire its
+      // slot in the same transaction that saves or removes the new one.
+      const replaced = group==='recent' && operation!=='touch'
+        ? catalog.models.find(m=>m.archiveSha256===key)?.replaces : undefined;
+      if (replaced) weights.delete(replaced);
+      const recent = (order.result ?? []).filter(id => id !== key && id !== replaced);
       if (operation === 'remove') weights.delete(key);
       else {
         if (operation === 'save') weights.put(bytes, key);
@@ -94,7 +99,7 @@ export async function groupState(files) {
 export async function forgetModel(language) {
   const speech=modelFor(language);
   await Promise.all([
-    forgetWeights(speech.gzipSha256,'recent'),
+    forgetWeights(speech.archiveSha256,'recent'),
     ...speech.languages.map(rankModelFor).filter(Boolean).map(f=>forgetWeights(f.sha256,f.name))
   ]);
 }
@@ -192,7 +197,7 @@ async function loadWeights(spec, options) {
     try {
       // Upgrade a saved archive in place on its first use, even offline.
       // All subsequent opens check the pinned SHA-256 of the unpacked bytes.
-      const archive = spec.gzipSize && cached.byteLength === spec.gzipSize;
+      const archive = spec.archiveSize && cached.byteLength === spec.archiveSize;
       const raw = archive ? await unpack(spec, cached, signal) : await verified(spec, cached);
       signal?.throwIfAborted();
       if (local && saveOnly && options.verifyCache) {
@@ -211,7 +216,7 @@ async function loadWeights(spec, options) {
       await forgetWeights(key, group).catch(() => {});
       // An explicit save can replace a damaged local auxiliary file once.
       // A bad network response still rejects and is never stored.
-      if (!saveOnly || cachedOnly || spec.gzipSha256 || !(error instanceof ModelFileError)) throw error;
+      if (!saveOnly || cachedOnly || spec.archiveSha256 || !(error instanceof ModelFileError)) throw error;
       signal?.throwIfAborted();
     }
   }
@@ -310,24 +315,24 @@ async function fetchAndSave(spec, signal, onProgress, priority, headStart, deliv
   const key = keyFor(spec), group = groupFor(spec);
   // Report the start of an actual request even if its first byte is slow.
   let percent = 0;
-  onProgress({ type: 'download', loaded: 0, total: spec.gzipSize ?? spec.size });
+  onProgress({ type: 'download', loaded: 0, total: spec.archiveSize ?? spec.size });
   function progress(loaded, total) {
     // A slow link may need seconds for one percent. The scheduler needs
     // the actual chunk cadence even when the UI percentage is unchanged.
-    if (spec.gzipSha256) headStart?.progress(loaded, total);
+    if (spec.archiveSha256) headStart?.progress(loaded, total);
     const now = Math.floor(100 * loaded / total);
     if (now !== percent) onProgress({ type: 'download', loaded, total });
     percent = now;
   }
-  const bytes = spec.gzipSha256
+  const bytes = spec.archiveSha256
     ? await downloadSpeech(spec, signal, progress)
     : await downloadAuxiliary(spec, signal, progress, priority, headStart);
   signal?.throwIfAborted();
   onProgress({ type: 'verifying', cached: false });
-  const raw = spec.gzipSha256 ? bytes : await verified(spec, bytes);
+  const raw = spec.archiveSha256 ? bytes : await verified(spec, bytes);
   signal?.throwIfAborted();
   if (group === 'recent') {
-    for (const item of catalog.models) sessions.delete(item.gzipSha256);
+    for (const item of catalog.models) sessions.delete(item.archiveSha256);
   }
   deliverVerified(raw);
   try {

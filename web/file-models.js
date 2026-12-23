@@ -10,11 +10,11 @@ function filesFor(code) {
   return [modelFor(code), rankModelFor(code), ...voiceModels].filter(Boolean);
 }
 
-const size = file => file.gzipSize ?? file.size;
+const size = file => file.archiveSize ?? file.size;
 
 export async function fileModelState(code) {
   const files = filesFor(code);
-  const states = await Promise.all(files.map(f => cacheState(f.gzipSha256 ?? f.sha256)));
+  const states = await Promise.all(files.map(f => cacheState(f.archiveSha256 ?? f.sha256)));
   const missing = files.filter((_,i)=>states[i] === 'missing');
   return {
     speech:states[0],

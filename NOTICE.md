@@ -9,6 +9,22 @@ The modified sources are available at [pfrankov/instant-stt](https://github.com/
 Russian and English use a four-bit E2E RNN-T adaptation of [GigaAM v4](https://huggingface.co/ai-sage/GigaAM-v4/tree/9fe3ebf50c9e0cce5eed60d546938632238b6a96).
 The original notice also accompanies the checkpoint and the standalone build.
 
+The compact checkpoint uses the Russian and English training audio from
+[Google FLEURS](https://huggingface.co/datasets/google/fleurs/tree/70bb2e84b976b7e960aa89f1c648e09c59f894dd/data),
+[Conneau et al., 2022](https://arxiv.org/abs/2205.12446), licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and separate
+[LibriVox recordings](models/recordings.tsv) marked as public domain.
+We used resampled and Opus-encoded excerpts for calibration and distillation.
+We also used annotated training speech from Google FLEURS and
+[LibriSpeech train-other-500](https://www.openslr.org/12/) by Vassil Panayotov,
+Guoguo Chen, Daniel Povey and Sanjeev Khudanpur, licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The [data revision](https://huggingface.co/datasets/openslr/librispeech_asr/tree/71cacbfb7e2354c4226d01e70d77d5fca3d04ba1/other/train.500)
+identifies the original audio and transcripts. We resampled clips, simulated
+low-rate Opus, tokenized the transcripts and aligned them with the audio.
+We excluded the test readers and books from the LibriSpeech training subset.
+The checkpoint contains neither recordings nor a dictionary of their words.
+
 MIT License
 
 Copyright (c) 2026 Giga

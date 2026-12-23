@@ -200,7 +200,7 @@ export class GigaGPU {
       const mat=this.weights.get(name);
       if(!mat)throw Error('No matrix '+name);
       const {packed,depth:k,width:cols,group}=mat;
-      op(packed?'linear4':'linear',{x,dst,rows,cols,k,mode,res,bias:a[name+'.b']??0,group,...settings},
+      op(packed?'linear4':'linear',{x,dst,rows,cols,k,mode,res,bias:a[name+'.b']??0,tag:a[name+'.smooth']??0,group,...settings},
         [blocks(cols,64),blocks(rows,64)],mat);
     };
     const input=14*page;

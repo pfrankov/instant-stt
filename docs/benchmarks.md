@@ -10,12 +10,12 @@ All four models processed the same 3,600 seconds per language on an RTX 4090, wi
 
 | Model | Russian | English |
 |---|---:|---:|
-| GigaAM v4 INT4 · CUDA | **863 ms · 4,173×** · 2.13% | **859 ms · 4,193×** · 2.60% |
+| GigaAM v4 INT4 · CUDA | **810 ms · 4,445×** · 2.35% | **808 ms · 4,458×** · 2.49% |
 | Parakeet TDT v3 · NeMo | 5.06 s · 4.75% | 4.67 s · 2.40% |
 | GigaAM v4 · PyTorch | 5.45 s · **2.00%** | 7.35 s · 3.36% |
 | Whisper large-v3-turbo · whisper.cpp | 88.00 s · 3.63% | 69.53 s · **2.31%** |
 
-The INT4 row uses the [released checkpoint](../models/README.md) with the native CUDA implementation, batch four, GPU RNN-T prediction and FP16 projections expanded at load. The other rows retain the original native runs on the same PCM. The [PyTorch model](https://huggingface.co/ai-sage/GigaAM-v4/tree/9fe3ebf50c9e0cce5eed60d546938632238b6a96) used its own long-form segmentation. The rows compare complete implementations. Quantization alone does not explain their speed difference.
+The INT4 row uses the [bilingual checkpoint](../models/README.md) with the native CUDA implementation, batch four, GPU RNN-T prediction and FP16 projections expanded at load. The other rows retain the original native runs on the same PCM. The [PyTorch model](https://huggingface.co/ai-sage/GigaAM-v4/tree/9fe3ebf50c9e0cce5eed60d546938632238b6a96) used its own long-form segmentation. The rows compare complete implementations. Quantization alone does not explain their speed difference.
 
 ## Browser checks
 

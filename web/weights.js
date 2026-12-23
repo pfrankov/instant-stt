@@ -74,7 +74,7 @@ async function openDownload(spec, signal, priority) {
 
 export async function download(spec, signal, progress, priority = 'auto', headStart) {
   const {stream, active} = await openDownload(spec, signal, priority);
-  return readExact(stream, spec.gzipSize ?? spec.size, active, progress, headStart);
+  return readExact(stream, spec.archiveSize ?? spec.size, active, progress, headStart);
 }
 
 export async function downloadSpeech(spec, signal, progress) {
@@ -82,11 +82,44 @@ export async function downloadSpeech(spec, signal, progress) {
   return inflateSpeech(spec, stream, active, progress);
 }
 
+// A single worker verifies the stream structure and unpacks every tensor.
+// The outer SHA-256 is checked before this worker receives any bytes.
+async function expandPanels(spec,content,signal) {
+  const {default:code}=await import('./giga-decompress.js');
+  signal?.throwIfAborted();
+  const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+  let worker,abort;
+  try{
+    worker=new Worker(url);
+    const raw=await new Promise((resolve,reject)=>{
+      abort=()=>reject(signal.reason);
+      signal?.addEventListener('abort',abort,{once:true});
+      worker.onerror=event=>reject(Error(event.message));
+      worker.onmessageerror=()=>reject(Error('Invalid speech decoder message'));
+      worker.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data.output);
+      worker.postMessage({content,length:spec.size},[content.buffer]);
+    });
+    signal?.throwIfAborted();
+    await check(raw,spec.size,spec.sha256);
+    signal?.throwIfAborted();
+    return raw;
+  }finally{
+    if(abort)signal?.removeEventListener('abort',abort);
+    worker?.terminate();
+    URL.revokeObjectURL(url);
+  }
+}
+
 // Feed the decompressor as bytes arrive. Keep both size limits and both
 // digests. No unverified bytes reach storage or a model parser.
 export async function inflateSpeech(spec, stream, signal, progress) {
   signal?.throwIfAborted();
-  const compressed = new Uint8Array(spec.gzipSize);
+  if(spec.codec==='rans15'){
+    const bytes=await readExact(stream,spec.archiveSize,signal,progress);
+    await check(bytes,spec.archiveSize,spec.archiveSha256);
+    return expandPanels(spec,bytes,signal);
+  }
+  const compressed = new Uint8Array(spec.archiveSize);
   let offset = 0;
   const collect = new TransformStream({
     transform(chunk, output) {
@@ -107,7 +140,7 @@ export async function inflateSpeech(spec, stream, signal, progress) {
     throw Error('Invalid compressed model response', {cause:error});
   });
   await Promise.all([
-    check(compressed, spec.gzipSize, spec.gzipSha256),
+    check(compressed, spec.archiveSize, spec.archiveSha256),
     check(raw, spec.size, spec.sha256)
   ]);
   signal?.throwIfAborted();
@@ -115,8 +148,9 @@ export async function inflateSpeech(spec, stream, signal, progress) {
 }
 
 export async function unpack(spec, compressed, signal) {
-  await check(compressed, spec.gzipSize, spec.gzipSha256);
+  await check(compressed, spec.archiveSize, spec.archiveSha256);
   signal?.throwIfAborted();
+  if(spec.codec==='rans15')return expandPanels(spec,compressed.slice(),signal);
   const stream = new Response(compressed).body.pipeThrough(new DecompressionStream('gzip'));
   const raw = await readExact(stream, spec.size, signal);
   await check(raw, spec.size, spec.sha256);

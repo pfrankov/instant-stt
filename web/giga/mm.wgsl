@@ -59,9 +59,11 @@ fn multiply(lid:vec3u,wg:vec3u,lane:u32,packed:bool) {
         let j=lane%8;
         let row=lane/8;
         let off=p.x+min(base+j*4,p.k-4);
+        var multiplier=V(1.);
+        if p.tag!=0 {multiplier=V(coeff(p.tag+base+j*4));}
         for(var z=0u;z<4;z++){
             let r=row+z*16;
-            leftTile[j*64+r]=mem[(off+min(first+r,p.rows-1)*p.k)/4];
+            leftTile[j*64+r]=mem[(off+min(first+r,p.rows-1)*p.k)/4]*multiplier;
         }
         if packed {stageCodes(base,col,lid);}
         else {stageDense(base,col,lid,lane);}

@@ -1,12 +1,13 @@
 {
-  "file": "release.g4",
-  "bytes": 122060450,
-  "sha256": "41c3664b633ddb39a3bcf72204fb11276404f3907aa5a291682c631410d1e0db",
+  "file": "GigaAM-v4-compact.g4",
+  "bytes": 98931888,
+  "sha256": "a54196aade3d61c871080e1cc192debe889b955d43c6348430a19030869cd666",
   "profile": "s1024",
   "revision": "9fe3ebf50c9e0cce5eed60d546938632238b6a96",
-  "steps": 4,
   "calibrated": true,
-  "gzipName": "GigaAM-v4-INT4.g4.gz",
-  "gzipSize": 100135411,
-  "gzipSha256": "f640f7e705a16ce2a023fd0e43ec173891d683fb6489478e304c7ab92d96407d"
+  "replaces": "f640f7e705a16ce2a023fd0e43ec173891d683fb6489478e304c7ab92d96407d",
+  "codec": "rans15",
+  "archiveName": "GigaAM-v4-compact.g4.rans",
+  "archiveSize": 49811373,
+  "archiveSha256": "3eebebdbac919ed99a6cdfbdd1da3a06a37eaf971b4cb4b34edec3ecb9645e8c"
 }

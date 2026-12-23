@@ -169,7 +169,23 @@ fn normalize(x: &[f32], d: usize, eps: f32, scale: Option<&[f32]>) -> Vec<f32> {
 
 impl GigaEncoder {
     fn linear(&self, x: &[f32], name: &str) -> Vec<f32> {
-        self.matrices[name].run(x, self.tables.get(&format!("{name}.b")).map(Vec::as_slice))
+        let mut prepared;
+        let input = if let Some(gain) = self.tables.get(&format!("{name}.smooth")) {
+            assert!(!gain.is_empty() && x.len().is_multiple_of(gain.len()));
+            prepared = x.to_vec();
+            for frame in prepared.chunks_exact_mut(gain.len()) {
+                for (v, s) in frame.iter_mut().zip(gain) {
+                    *v *= *s;
+                }
+            }
+            prepared.as_slice()
+        } else {
+            x
+        };
+        self.matrices[name].run(
+            input,
+            self.tables.get(&format!("{name}.b")).map(Vec::as_slice),
+        )
     }
     fn ff(&self, x: &mut [f32], prefix: &str, which: &str) {
         let mut y = self.linear(x, &format!("{prefix}ff{which}"));

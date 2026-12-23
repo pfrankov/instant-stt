@@ -17,8 +17,10 @@ test('each speech language is routed once, including Ukrainian from a shared sou
     const m=selectModel(catalog,code);
     assert.equal(m.engine==='gigaam',bilingual(code));
     assert.equal(bilingual(code),code==='ru'||code==='en');
-    assert.equal(m.gzipSha256.length,64);
-    assert.ok(m.size>m.gzipSize);
+    assert.equal(m.codec,bilingual(code)?'rans15':'gzip');
+    if(bilingual(code))assert.ok(m.archiveSize<=Math.floor(100135411/2));
+    assert.equal(m.archiveSha256.length,64);
+    assert.ok(m.size>m.archiveSize);
   }
   assert.equal(selectModel(catalog,'RU').url,selectModel(catalog,'en').url);
   assert.deepEqual(selectModel(catalog,'uk').languages,['uk']);

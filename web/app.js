@@ -219,7 +219,7 @@ async function refreshModel() {
   language.title = languageName(code);
   language.classList.toggle('long', language.title.length > 10);
   showExample(code);
-  $('package').textContent = [spec.name, mb(spec.gzipSize), spec.languages.map(languageName).join(', ')].join(' · ');
+  $('package').textContent = [spec.name, mb(spec.archiveSize), spec.languages.map(languageName).join(', ')].join(' · ');
   const {speech, session, bytes, missing} = await fileModelState(code);
   if (code !== language.value || preparing) return;
   plan.missing = missing;

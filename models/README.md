@@ -1,9 +1,17 @@
 # Speech checkpoints
 
-The Russian and English transcriber uses a single bilingual GigaAM v4 E2E RNN-T checkpoint. The compact archive is a [versioned release asset](https://github.com/pfrankov/instant-stt/releases/tag/gigaam-v4-int4-1). Both the archive and the decompressed bytes must match [the manifest](gigaam.json). No weights are embedded in application code.
+English and Russian share one GigaAM v4 E2E RNN-T checkpoint. The speech archive is 49,811,373 bytes. Download the [versioned model release](https://github.com/pfrankov/instant-stt/releases/tag/gigaam-v4-compact-1). The [manifest](gigaam.json) pins the byte count and SHA-256 for both the transfer and the unpacked checkpoint.
 
 The upstream [model and tokenizer](https://huggingface.co/ai-sage/GigaAM-v4/tree/9fe3ebf50c9e0cce5eed60d546938632238b6a96) are distributed under the [MIT license](GIGAAM-LICENSE). The SHA-256 of the source `model.safetensors` is `2c38690c38edbd9dfc2190f1a2dacdcfbea2a692078457fc145a6034c031840a`. Only the E2E head is used.
 
-The `s1024` profile retains 230,711,296 of 236,337,948 parameter values at four bits. Each group of up to 1,024 weights shares a half-precision scale. Sensitive matrices use eight bits. Small biases, normalizers and filters use floating point. The lower nibble is first. The first 65,536 bytes contain the `GIGA4Q01` signature, a little-endian JSON length and the tensor map with tokenizer pieces. The license is embedded in the header.
+## Weight layout
 
-Calibration uses acoustic second moments from 48 eight-second crops of each Russian and English [FLEURS development split](https://huggingface.co/datasets/google/fleurs/tree/70bb2e84b976b7e960aa89f1c648e09c59f894dd/data), without transcripts. The demonstration recordings and test split did not enter calibration. The release freezes the exact rounded values.
+The encoder uses narrower feed-forward layers and mixed precision. Of the 189,668,124 scalar values in the tensor map, 183,918,592 use four-bit codes. A group of up to 1,024 weights shares a half-precision scale. Each learned input scale also applies to the corresponding column. WebGPU and the CPU apply that scale to the activation before multiplying. The more sensitive projections use eight-bit codes. Biases, normalizers and filters use floating point.
+
+## Transfer and verification
+
+The `IVTLAN15` container holds one byte-coded rANS panel per quantized matrix. Two four-bit codes share a byte, lower nibble first. The metadata stream starts with the `GIGA4Q01` checkpoint header, followed by separate low and high bytes of the remaining parameters. DEFLATE compresses that stream. [The decoder](../web/giga/archive.js) restores the model byte for byte in a worker. The verified unpacked file occupies 98,931,888 bytes. The service caches it for both languages. **Improve** uses the same weights.
+
+## Calibration
+
+We used training audio to estimate the sensitivity of each block and allocate hidden units and precision. Calibration combines acoustic features and token probabilities from frozen GigaAM teachers with human transcriptions from the training partitions of FLEURS and LibriSpeech. We aligned the text to speech with an RNN-T forward-backward computation. The training data included clean speech and low-bitrate Opus. The [source notes](../NOTICE.md) identify the recordings and licenses. The two demonstration recordings, their transcripts and all evaluation splits were excluded from fitting. We used development results to compare variants. Multiple candidates were checked on the test sets.
