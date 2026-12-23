@@ -1,5 +1,17 @@
 # Measuring Instant Voice to Text
 
+## Browser demo
+
+![Instant Voice to Text transcribes White Nights, finds two speakers, jumps to the second voice at 28:18 and saves a timestamped transcript.](https://github.com/user-attachments/assets/48a9a089-e500-49e1-b689-ff05b42a8157)
+
+The [video with sound](https://github.com/pfrankov/instant-stt#instant-voice-to-text) shows a single first pass in Chrome 159 on Windows with WebGPU on a GeForce RTX 4090. The English models (79.97 MB) were already cached. The video keeps the full processing interval at normal speed.
+
+The first words appeared **0.38 s** after the click. The app showed both speakers at **4.12 s** and the score at **4.17 s**. Active speech recognition took **2.63 s** for 3,600 seconds of audio, or **1,369× real time**. The exported TXT had 205 word errors against 9,315 reference words (**2.20% WER**).
+
+[White Nights on LibriVox](../NOTICE.md#one-hour-recordings) was read by Jennifer Anne Shivel and Bill Boerst. The video uses [Cosmic Glow by Andrewkn](https://freesound.org/people/Andrewkn/sounds/391438/) (CC0).
+
+## Scoring
+
 The WER above a sample transcript reflects the words currently shown. A book is used only for scoring. The recording builds its own word history as it runs. The personal dictionary is excluded from the book examples. Uploaded files do not have an attached reference, even if their names match a book.
 
 Click WER to show a **separate native CUDA benchmark**. It is fixed across browsers and does not predict this browser's speed.

@@ -4,6 +4,10 @@
 
 Drop an audio or video file onto the page, record your microphone or try one of the two one-hour books. Processing runs on your device. Your recording, transcript, corrections and searches stay in the browser.
 
+https://github.com/user-attachments/assets/763f86ef-bd6d-4c2e-a214-4cc87d88ba7c
+
+One hour of *White Nights* took **2.63 s of model time** (**1,369× real time**, **2.20% WER**) in Chrome with WebGPU on an RTX 4090. [Watch the GIF and see the full timings](docs/benchmarks.md#browser-demo).
+
 - Watch words appear as you speak. When you stop, keep the transcript and save the WAV.
 - Review multiple speakers, rename them and correct individual turns. A single voice reads as one document.
 - Click a timestamp to listen, double-click a word to edit it and use **Improve** for another pass. Your manual edits stay in place.
