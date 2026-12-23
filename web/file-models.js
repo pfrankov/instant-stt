@@ -24,18 +24,19 @@ export async function fileModelState(code) {
   };
 }
 
-// Start before the native picker can suspend the tab. Speaker downloads
-// belong to the audio reader and only begin after it has accepted the file.
-export async function preloadSpeech(code, signal, {missing, onSpeech}) {
+// A file picker can be cancelled or return an unsupported file. A microphone
+// take has a known format, so its speaker models can start with the prompt.
+export async function preloadSpeech(code, signal, {missing, onSpeech, recording=false}) {
   const speech = modelFor(code);
   const rank = rankModelFor(code);
-  const lead = !missing || missing.has(speech.url) ? speechLead(signal) : null;
+  const lead = !recording && (!missing || missing.has(speech.url)) ? speechLead(signal) : null;
   const weights = prepareWeight(speech, {signal, missing:missing?.has(speech.url), headStart:lead});
   // The actual transcription handles required errors and can take ownership
   // of any in-flight transfer without waiting for the other resources.
   await Promise.allSettled([
     weights.finally(lead?.release).then(onSpeech),
     rank && preloadRanking(rank, {signal, missing:missing?.has(rank.url)}),
+    ...(recording ? voiceModels.map(file=>prepareWeight(file,{signal,missing:missing?.has(file.url)})) : []),
     prepareRuntime(signal)
   ]);
 }

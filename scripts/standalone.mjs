@@ -33,7 +33,9 @@ for (const set of ['latin', 'cyrillic']) {
 const embedded = Object.entries(assets).map(([name, [mime, data]]) =>
   `<script id="asset-${name}" type="application/octet-stream" data-mime="${mime}">${Buffer.from(data).toString('base64')}</script>`
 ).join('\n');
-const license = (await readFile('dist/LICENSE', 'utf8')) + '\n' + (await readFile('dist/NOTICE.md', 'utf8')) + '\n' + (await readFile('dist/models/recordings.tsv', 'utf8')) + '\n' + (await readFile('dist/fonts/OFL.txt', 'utf8'));
+const notices = ['LICENSE','NOTICE.md','models/recordings.tsv','fonts/OFL.txt',
+  'models/GIGAAM-LICENSE','models/PYANNOTE-LICENSE','models/TITANET-LICENSE','models/TITANET-NOTICE'];
+const license = (await Promise.all(notices.map(file=>readFile('dist/'+file,'utf8')))).join('\n');
 // The standalone app is already bundled. Only the hosted page needs
 // modulepreload links for external dependencies.
 const html = (await readFile('web/index.html', 'utf8'))

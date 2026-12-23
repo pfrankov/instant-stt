@@ -2,7 +2,7 @@
 
 [Open the app](https://pfrankov.github.io/instant-stt/) · [How recognition works](#recognition) · [Run locally](#run-locally) · [Benchmarks](docs/benchmarks.md)
 
-Drop an audio or video file onto the page, record your microphone or try one of the two one-hour books. Processing runs on your device. Your recording, transcript, corrections and searches stay in the browser.
+Drop an audio or video file onto the page, [record your microphone and device audio](#record-a-conversation) or try one of the two one-hour books. Processing runs on your device. Your recording, transcript, corrections and searches stay in the browser.
 
 https://github.com/user-attachments/assets/e1c7fad0-e86f-4b28-b142-43137c62c42e
 
@@ -16,10 +16,16 @@ Both computers transcribed the same hour of *White Nights* in Chrome with WebGPU
 | Speed | **377×** | **1,369×** |
 | WER | 2.20% | 2.20% |
 
-- Watch words appear as you speak. When you stop, keep the transcript and save the WAV.
+- Watch the conversation appear as people speak. When you stop, keep the transcript and save the WAV.
 - Review multiple speakers, rename them and correct individual turns. A single voice reads as one document.
 - Click a timestamp to listen, double-click a word to edit it and use **Improve** for another pass. Your manual edits stay in place.
 - Search by text or meaning. Copy or save the transcript as TXT with timestamps.
+
+## Record a conversation
+
+Click **Record** and allow microphone access. On supported browsers, the sharing dialog opens at the same time. For a single tab, choose that tab and enable audio sharing. For sound from across the device, select the entire screen and enable **Share system audio** if offered. Available sources depend on your browser and operating system. Cancel the chooser to use just the microphone.
+
+The [browser requires a video track](https://www.w3.org/TR/screen-capture/#dom-mediadevices-getdisplaymedia) to request device audio. The app stops that track immediately. Only sound enters the live transcript, speaker detection and the 16 kHz mono WAV. You can add or disconnect device audio during a recording. **Pause** pauses both inputs.
 
 ## Recognition
 
@@ -29,9 +35,13 @@ The first pass uses WebGPU for the spectrogram, encoder and RNN-T decoder on sup
 
 The first model download is **80.63 MB for Russian** or **79.97 MB for English**, including speaker detection and a word frequency table. Switching between the two languages reuses the same speech model. The app starts preparing weights when you drag in a file, open the picker, start recording or choose a sample. It verifies downloads before caching them. Semantic search downloads its model only on demand.
 
+Both speaker models come from the same site as the app. If a transfer is interrupted, only that file is retried once during the current transcription. A verified model already saved in your browser is reused.
+
 **WAV, MP3, M4A, FLAC, Ogg Opus, MP4 and MOV** are supported. For MP4 and MOV, use AAC audio. Microphone access requires a secure origin and permission from the browser.
 
 ## Run locally
+
+For microphone and device audio together, use the [web app](https://pfrankov.github.io/instant-stt/) or build from source.
 
 **Single HTML file.** [Download instant-stt.html](https://github.com/pfrankov/instant-stt/releases/download/v0.2.0/instant-stt.html) and open it in Chrome. Both examples are built in. While online, choose a recording language and click **Download now**. To save the search model too, open **Models and sample audio**. Reopen the same file in the same browser profile for offline use.
 
@@ -46,7 +56,7 @@ npm run build
 npm start
 ```
 
-Open the printed localhost address. The build verifies the [model release](https://github.com/pfrankov/instant-stt/releases/tag/gigaam-v4-compact-1) and caches the checkpoint under `.cache/`. The web server serves `dist/`. Model inference needs no backend, Python installation, API key or browser extension.
+Open the printed localhost address. The build verifies the [speech model](https://github.com/pfrankov/instant-stt/releases/tag/gigaam-v4-compact-1) and [speaker models](NOTICE.md#speaker-models), caches them under `.cache/` and copies them into `dist/models/`. The web server serves `dist/`. Model inference needs no backend, Python installation, API key or browser extension.
 
 Run `npm run standalone` to build `target/instant-stt.html`. Then run `node tests/browser.mjs --standalone --smoke` to verify that a saved model transcribes and reviews a file on CPU after a disconnected reload.
 
@@ -59,8 +69,11 @@ node tests/browser.mjs --smoke
 node tests/browser.mjs
 node tests/streams.mjs
 node tests/microphone.mjs
+node tests/first-voices.mjs
+node tests/recording-permissions.mjs
+node tests/device-audio.mjs
 ```
 
-The smoke test uses a real CPU transcription. The full browser tests use hardware WebGPU and fetch the pinned weights. The last two commands require FFmpeg. The microphone test feeds a local two-speaker recording to Chromium's test capture device. Pass `--public` to these browser checks to exercise the deployed app. [Verification scenarios in Russian](docs/scenarios.ru.md).
+The smoke test uses CPU transcription and interrupts one speaker download locally. The full browser tests use hardware WebGPU. The last five commands require FFmpeg. The device audio test plays one reader through Chrome’s test microphone and the other through a separate local tab. It checks live speaker labels, tab closure and the transcript after reloading the mixed WAV. Pass `--public` to the browser, streams, microphone or device audio test to check Pages. [Verification scenarios in Russian](docs/scenarios.ru.md).
 
 Pushes to `main` rebuild, test and publish the site through [GitHub Actions](.github/workflows/pages.yml). The model archive remains a separate asset.

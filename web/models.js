@@ -1,6 +1,7 @@
 import catalog from './catalog.js';
 import { check, download, downloadSpeech, selectModel, unpack } from './weights.js';
 import {rankModelFor} from './rank-models.js';
+import {voiceModels} from './voice-models.js';
 
 export const languages = Object.freeze(catalog.models.flatMap(m => m.languages));
 export const modelFor = language => selectModel(catalog, language);
@@ -170,16 +171,29 @@ export function loadFiles(files, signal, onProgress, { cachedOnly = false, saveO
   const headStart = speech && transfers.get(keyFor(speech))?.headStart;
   const received = files.map(() => 0);
   const total = files.reduce((n, file) => n + file.size, 0);
-  return Promise.all(files.map((file, i) => loadWeights(file, {
-    signal, cachedOnly, saveOnly, headStart, verifyCache:true,
-    onProgress(data) {
-      signal.throwIfAborted();
-      if (data.type === 'verifying') received[i] = file.size;
-      if (data.type !== 'download') return;
-      received[i] = data.loaded;
-      onProgress?.({ type:'download', loaded:received.reduce((n, size) => n + size, 0), total });
-    }
-  })));
+  const pending = files.map(async (file,i)=>{
+    const bytes=await loadWeights(file, {
+      signal, cachedOnly, saveOnly, headStart, verifyCache:true,
+      onProgress(data) {
+        signal.throwIfAborted();
+        if (data.type !== 'download') return;
+        received[i] = data.loaded;
+        onProgress?.({ type:'download', loaded:received.reduce((n, size) => n + size, 0), total });
+      }
+    });
+    // Count cache hits only once they have passed verification. A corrupt
+    // slot starts downloading from zero and must not rewind the total.
+    received[i]=file.size;
+    return bytes;
+  });
+  if (!files.some(file=>voiceModels.includes(file))) return Promise.all(pending);
+  // A failed checkpoint must not cancel a healthy sibling mid-write.
+  return Promise.allSettled(pending).then(results=>{
+    signal.throwIfAborted();
+    const failed=results.find(result=>result.status==='rejected');
+    if(failed)throw failed.reason;
+    return results.map(result=>result.value);
+  });
 }
 
 async function loadWeights(spec, options) {
@@ -214,9 +228,10 @@ async function loadWeights(spec, options) {
     } catch (error) {
       signal?.throwIfAborted();
       await forgetWeights(key, group).catch(() => {});
-      // An explicit save can replace a damaged local auxiliary file once.
-      // A bad network response still rejects and is never stored.
-      if (!saveOnly || cachedOnly || spec.archiveSha256 || !(error instanceof ModelFileError)) throw error;
+      // Repair a corrupt speaker slot during this pass. Speculative warmup
+      // remains cache-only and never starts a transfer.
+      if (cachedOnly || spec.archiveSha256 || !(error instanceof ModelFileError) ||
+          (!saveOnly && !voiceModels.includes(spec))) throw error;
       signal?.throwIfAborted();
     }
   }
@@ -290,9 +305,19 @@ function acquire(spec, {signal, onProgress, saveOnly, headStart}) {
 // A stalled optional host must not hold speech behind the main download
 // timeout. A progressing transfer can still use the full network budget.
 async function downloadAuxiliary(spec, signal, progress, priority, headStart) {
-  const idle = spec.name.startsWith('rank-') ? 3000 : 15000;
+  const idle = spec.name.startsWith('rank-') ? 3000 : voiceModels.includes(spec) ? 7500 : 15000;
   const stalled = new AbortController();
-  let last = performance.now(), timer = setTimeout(checkProgress, idle);
+  const lead = headStart?.start();
+  // A speaker reader may deliberately yield to speech for up to 12 s.
+  // Start its idle clock only when it is free to read at full speed.
+  let last, timer, done=false;
+  function watch() {
+    if (done) return;
+    last=performance.now();
+    timer=setTimeout(checkProgress,idle);
+  }
+  if (lead) lead.then(watch);
+  else watch();
   function checkProgress() {
     const remaining = last + idle - performance.now();
     if (remaining > 0) timer = setTimeout(checkProgress, remaining);
@@ -302,11 +327,12 @@ async function downloadAuxiliary(spec, signal, progress, priority, headStart) {
     return await download(spec, AbortSignal.any([signal, stalled.signal]), (n, total) => {
       last = performance.now();
       progress(n, total);
-    }, priority, headStart?.start());
+    }, priority, lead);
   } catch (error) {
     signal.throwIfAborted();
     throw new ModelFileError(error.message, {cause:error});
   } finally {
+    done=true;
     clearTimeout(timer);
   }
 }
@@ -321,16 +347,45 @@ async function fetchAndSave(spec, signal, onProgress, priority, headStart, deliv
     // the actual chunk cadence even when the UI percentage is unchanged.
     if (spec.archiveSha256) headStart?.progress(loaded, total);
     const now = Math.floor(100 * loaded / total);
-    if (now !== percent) onProgress({ type: 'download', loaded, total });
-    percent = now;
+    if (now > percent) {
+      onProgress({ type: 'download', loaded, total });
+      percent = now;
+    }
   }
-  const bytes = spec.archiveSha256
-    ? await downloadSpeech(spec, signal, progress)
-    : await downloadAuxiliary(spec, signal, progress, priority, headStart);
-  signal?.throwIfAborted();
-  onProgress({ type: 'verifying', cached: false });
-  const raw = spec.archiveSha256 ? bytes : await verified(spec, bytes);
-  signal?.throwIfAborted();
+  async function readVerified(lead) {
+    const bytes = spec.archiveSha256
+      ? await downloadSpeech(spec, signal, progress)
+      : await downloadAuxiliary(spec, signal, progress, priority, lead);
+    signal.throwIfAborted();
+    onProgress({ type:'verifying', cached:false });
+    return spec.archiveSha256 ? bytes : verified(spec, bytes);
+  }
+  let raw;
+  try {
+    raw=await readVerified(headStart);
+  } catch (error) {
+    signal.throwIfAborted();
+    // One retry per shared speaker job, including truncated or corrupt
+    // responses. Never retry permanent HTTP errors or use unverified data.
+    const {status,retryAfterMs}=error.cause ?? {};
+    // Honour a short server backoff. A long outage must not delay the
+    // completed transcript or cause an early retry against the server.
+    const delay=Math.max(250,retryAfterMs || (status===429 ? 1000 : 0));
+    if (!(error instanceof ModelFileError) || !voiceModels.includes(spec) ||
+        delay>3000 || (status && status<500 && status!==408 && status!==429)) throw error;
+    await new Promise(resolve=>{
+      function done(){
+        clearTimeout(timer);
+        signal.removeEventListener('abort',done);
+        resolve();
+      }
+      const timer=setTimeout(done,delay);
+      signal.addEventListener('abort',done,{once:true});
+    });
+    signal.throwIfAborted();
+    raw=await readVerified();
+  }
+  signal.throwIfAborted();
   if (group === 'recent') {
     for (const item of catalog.models) sessions.delete(item.archiveSha256);
   }

@@ -5,6 +5,7 @@ import {cp,mkdir,copyFile,readFile,rm,writeFile} from 'node:fs/promises';
 import {relative,resolve,sep} from 'node:path';
 import {homedir} from 'node:os';
 import {speechCatalog,name,path,prepare} from './model.mjs';
+import {voiceModels} from '../web/voice-models.js';
 
 const registry=resolve(process.env.CARGO_HOME??resolve(homedir(),'.cargo'),'registry','src');
 const remap='target.wasm32-unknown-unknown.rustflags='+JSON.stringify(['--remap-path-prefix='+registry+'=crates']);
@@ -16,12 +17,13 @@ await prepare();
 await rm('dist',{recursive:true,force:true});
 await mkdir('dist/models',{recursive:true});
 await copyFile(path,'dist/models/'+name);
+for(const {asset} of voiceModels)await copyFile('.cache/'+asset,'dist/models/'+asset);
 await cp('ranking/tables','dist/models',{recursive:true});
 await copyFile('models/recordings.tsv','dist/models/recordings.tsv');
 await cp('web','dist',{recursive:true,filter:file=>!(/[/\\]giga$|[/\\]semantic-index\.js$/.test(file))});
 for(const asset of ['runtime.js','runtime_bg.wasm'])
   await copyFile('target/pkg/'+asset,'dist/'+asset);
-for(const asset of ['LICENSE','NOTICE.md','models/GIGAAM-LICENSE'])
+for(const asset of ['LICENSE','NOTICE.md','models/GIGAAM-LICENSE','models/PYANNOTE-LICENSE','models/TITANET-LICENSE','models/TITANET-NOTICE'])
   await copyFile(asset,'dist/'+asset);
 
 const catalog=await speechCatalog();

@@ -10,7 +10,7 @@ import { searchModelFor } from './search-models.js';
 import { forgetSearchFiles, saveSearchFiles } from './search.js';
 import { Transcriber, languages, modelFor, forgetModel } from './transcriber.js';
 import { fileModelState, preloadSpeech, prepareFileModels } from './file-models.js';
-import { groupState, ModelFileError } from './models.js';
+import { groupState } from './models.js';
 import { languageNames, locale } from './languages.js';
 import { localizePage, ui, strings } from './i18n.js';
 import { examples } from './examples.js';
@@ -635,7 +635,7 @@ async function recognize(file, signal, {finish:finishLive, previous}) {
     if (result.text) {
       speakers.ready(result.diarization, beforeLabels ?? segments);
       if (result.diarization?.speakerCount>1) beforeLabels=null;
-      if (result.speakerError && !(result.speakerError instanceof ModelFileError)) {
+      if (result.speakerError) {
         $('notice').textContent = strings.speakerFailure;
         $('notice').hidden = false;
       }
@@ -702,8 +702,10 @@ $('record').onclick = async () => {
   endDrag();
   language.disabled=backend.disabled=true;
   const controller=new AbortController();
-  let finish;
+  const missing=takeMissing();
+  let finish,prime;
   const finished=recordVoice(controller.signal,languageName(language.value),audio=>{
+    clearTimeout(prime);
     clearTimeout(idleTimer);
     $('liveText').lang=locale(language.value);
     const live=liveTranscript(recognizer(),audio,{signal:controller.signal,...quality.options()},
@@ -712,12 +714,20 @@ $('record').onclick = async () => {
     return live.settle;
   });
   microphone={controller,finished};
+  // A previously allowed mic normally opens within one 128 ms audio block.
+  // Only prime downloads when permission is still pending after that.
+  if (!missing || missing.size) prime=setTimeout(()=>{
+    if(!controller.signal.aborted) preloadSpeech(language.value,controller.signal,{missing,recording:true});
+  },128);
   const take=await finished;
+  clearTimeout(prime);
   microphone=null;
   language.disabled=backend.disabled=false;
   if (!take || controller.signal.aborted) {
     controller.abort();
     releaseWhenIdle();
+    refreshModel();
+    speakers.refreshCache();
     $('record').focus({preventScroll:true});
     return;
   }

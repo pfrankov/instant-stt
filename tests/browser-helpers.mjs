@@ -1,4 +1,5 @@
 import {readFile} from 'node:fs/promises';
+import {execFileSync} from 'node:child_process';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
@@ -7,6 +8,16 @@ import {searchModelFor} from '../web/search-models.js';
 
 export function waitForResult(page,options){
   return page.locator('body:has(#result:not([hidden],.processing)) #again').waitFor(options);
+}
+
+// Alternate the two readers of the actual English example. No extra samples
+// or microphone access are required to exercise the speaker pipeline.
+export function twoReaders(file) {
+  const inputs=[0,1820,52,1990].flatMap(s=>['-ss',String(s),'-t','8','-i','web/example-en.opus']);
+  execFileSync('ffmpeg',['-nostdin','-v','error',...inputs,'-filter_complex',
+    '[0:a][1:a][2:a][3:a]concat=n=4:v=0:a=1,aresample=16000,apad=whole_len=512000,atrim=end_sample=512000',
+    '-ar','16000','-ac','1','-c:a','pcm_s16le','-bitexact',file],
+    {timeout:30000});
 }
 
 export async function localWeights(page,languages=['ru','en']){

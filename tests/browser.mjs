@@ -1,6 +1,6 @@
 // Run the real page below its project prefix, or exercise a deployed build.
-// No speech model is intercepted. The optional local fixture directory only
-// supplies byte-checked speaker/search assets during development.
+// No speech model is intercepted. The local CPU smoke test interrupts one
+// speaker transfer. Public checks always use the real network.
 import assert from 'node:assert/strict';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
@@ -191,11 +191,16 @@ try{
     const picker=await page.evaluateHandle(()=>document.body.appendChild(document.createElement('input')));
     await picker.evaluate(n=>{n.type='file';n.hidden=true;});
     await picker.asElement().setInputFiles('tests/fixtures/ru.wav');
+    if (!remote) {
+      await page.route('**/models/segmentation-*.onnx',route=>route.abort('connectionreset'),{times:1});
+    }
     const measured=await page.evaluate(async input=>{
       const {Transcriber}=await import('./transcriber.js');
       const asr=new Transcriber({language:'ru',backend:'cpu'});
       try{
-        const first=await asr.transcribe(input.files[0],{wordScores:true});
+        const first=await asr.transcribe(input.files[0],{wordScores:true,diarization:true});
+        if(first.speakerError)throw first.speakerError;
+        if(!first.diarization?.speakerCount)throw Error('First pass lost the speaker');
         const next=await asr.transcribe(input.files[0],{beam:5,previousSegments:first.segments});
         return [first,next].map(r=>[r.backend,r.text]);
       }finally{asr.close();}
@@ -204,6 +209,8 @@ try{
       assert.equal(device,'CPU');
       assert.match(text,/полчаса/i);
     }
+    assert.equal(requests.filter(url=>url.includes('/models/segmentation-')).length,remote?1:2);
+    assert.equal(requests.filter(url=>url.includes('/models/embedding-')).length,1);
     const slots=await page.evaluate(async ({key,old,neighbour})=>{
       const {cacheState}=await import('./models.js');
       return Promise.all([key,old,neighbour].map(cacheState));

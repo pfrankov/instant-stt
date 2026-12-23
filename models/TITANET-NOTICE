@@ -1,0 +1,28 @@
+Optimized and tuned TitaNet-S ONNX
+ONNX rewrites, fine-tuning and standalone runtime: Copyright 2026 notaneimu.
+
+Derived from NVIDIA NeMo TitaNet-S, NGC titanet_small version 1.19.0.
+NeMo: Copyright NVIDIA CORPORATION and its contributors.
+The NGC model card states that the NeMo Toolkit license covers the model.
+Apache License 2.0; see LICENSE.
+https://catalog.ngc.nvidia.com/orgs/nvidia/nemo/models/titanet_small/-
+https://github.com/NVIDIA/NeMo/tree/v1.19.0
+
+Changes shared by both exports: embedded waveform frontend, normalization
+folding, pointwise/SE algebraic rewrites, attention-context factoring and
+CPU-oriented singleton-spatial convolution layout. The unused speaker
+classification head is omitted. All temporal frames and 3,072 final channels
+are retained. The optimized export preserves pretrained embedding behavior
+up to floating-point arithmetic; the tuned export changes the last residual
+group, expansion/SE, attention pooling and embedding head through fine-tuning.
+
+Fine-tuning uses VoxCeleb, Common Voice and LibriSpeech excerpts. No dataset
+audio, speaker enrollments, evaluation-only B0 weights or original NeMo archive
+is redistributed. Dataset terms continue to govern those separate materials.
+
+This is an independent release, not an official NVIDIA or NeMo product.
+
+Core ML ports add single-clip inference with flexible time dimensions, optional FP16 encoder
+computation with FP32 waveform preprocessing, and a Swift Accelerate FFT frontend
+and a normalized-vector Swift runtime with per-prediction temporary object cleanup.
+Core ML and Accelerate are Apple frameworks.

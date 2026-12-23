@@ -14,6 +14,8 @@ const voices = pick({ one:'speaker', other:'speakers' }, { one:'голос', few
 const modelTime = (ms, minimumFractionDigits=0) => ms < 1000
   ? ms.toLocaleString(ui, {maximumFractionDigits:1}) + pick(' ms', ' мс')
   : (ms / 1000).toLocaleString(ui, {minimumFractionDigits, maximumFractionDigits:2}) + pick(' s', ' с');
+const canShareAudio=Boolean(globalThis.navigator?.mediaDevices?.getDisplayMedia);
+const micOnly=pick('Record with microphone', 'Записать с микрофона');
 
 export const strings = {
   title: 'Instant Voice to Text',
@@ -37,7 +39,17 @@ export const strings = {
   language: pick('Audio language', 'Язык записи'),
   browse: pick('Choose file', 'Выбрать файл'),
   record: pick('Record', 'Записать'),
-  microphone: pick('Record with microphone', 'Записать с микрофона'),
+  microphone: canShareAudio ? pick('Record microphone and optional device audio','Записать с микрофона и по желанию со звуком устройства') : micOnly,
+  recordHint: canShareAudio ? pick('Enable audio sharing in the chooser to include device sound. No video is recorded.',
+    'Чтобы записать и звук устройства, включите передачу звука в окне выбора. Видео не записывается.') : micOnly,
+  micInput: pick('Microphone','Микрофон'),
+  deviceAudio: pick('Device audio','Звук устройства'),
+  addSound: pick('Add device audio','Добавить звук'),
+  chooseSound: pick('Choosing audio…','Выбор звука…'),
+  mutedDevice: pick('Device muted','Звук отключён'),
+  shareSound: pick('Choose a source and enable audio sharing. Only sound is recorded.',
+    'Выберите источник и разрешите доступ к звуку. Записывается только звук.'),
+  stopDevice: pick('Stop sharing device audio and keep the microphone on', 'Отключить звук устройства и оставить микрофон'),
   requestingMic: pick('Allow microphone access in your browser', 'Разрешите доступ к микрофону в браузере'),
   recording: pick('Recording', 'Идёт запись'),
   recordingName: pick('Recording', 'Запись'),
@@ -182,8 +194,8 @@ export const strings = {
   turnAt: time => pick('Speaker at ', 'Реплика в ') + time,
   detected: n => numbers.format(n) + ' ' + voices[forms.select(n)],
   speakerInfo: pick(
-    'When you start a recording or open a valid file, the browser automatically identifies speakers using two models from Hugging Face (29.8 MB). Select the speaker count above the transcript to edit names or adjust the count.',
-    'Когда начинается запись или открывается подходящий файл, браузер автоматически различает голоса с помощью двух моделей с Hugging Face (29,8 МБ). Чтобы изменить имена или количество участников, нажмите на число голосов над текстом.'),
+    'When you record or open a file, the browser identifies speakers using two models from this site (29.8 MB). Select the speaker count above the transcript to edit names or adjust the count.',
+    'При записи или открытии файла браузер различает голоса с помощью двух моделей с этого сайта (29,8 МБ). Чтобы изменить имена или количество участников, нажмите на число голосов над текстом.'),
   forgetSpeakers: pick('Remove speaker models', 'Удалить модели голосов из кеша'),
   detecting: pick('Labeling speakers', 'Разделяем по голосам'),
   voiceDownload: pick('Downloading speaker models', 'Загружаем модели голосов'),
@@ -197,8 +209,8 @@ export const strings = {
   showSpeakers: pick('Show names in transcript, copy and TXT', 'Показывать имена в тексте, копии и TXT'),
   speakerFailure: pick('Could not identify speakers. Your transcript is ready without names.',
     'Не удалось разделить голоса. Расшифровка готова без имён.'),
-  voiceCacheError: pick('Could not prepare the speaker models from Hugging Face. Speech recognition is available.',
-    'Не удалось подготовить модели голосов с Hugging Face. Распознавание речи доступно.'),
+  voiceCacheError: pick('Could not save the speaker models. Speech recognition is available.',
+    'Не удалось сохранить модели голосов. Распознавание речи доступно.'),
   rankCacheError: pick('Could not save the word list. Try again to use this language offline.',
     'Не удалось сохранить частотный словарь. Чтобы работать без сети, повторите загрузку.'),
   empty: pick(' · Segments without text — ', ' · Фрагментов без текста — '),

@@ -65,6 +65,7 @@
     <symbol id="icon-play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 4.7c0-2.1 1.6-3 3.4-1.9l11 7.2c1.7 1.1 1.7 2.9 0 4l-11 7.2C7.6 22.3 6 21.4 6 19.3Z"/></symbol>
     <symbol id="icon-pause" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><rect x="5" y="3" width="5" height="18" rx="1.7"/><rect x="14" y="3" width="5" height="18" rx="1.7"/></g></symbol>
     <symbol id="icon-microphone" viewBox="0 0 24 24"><rect x="8.5" y="2" width="7" height="12" rx="3.5"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4m-3 0h6"/></symbol>
+    <symbol id="icon-sound" viewBox="0 0 24 24"><path d="M11 4 5.5 9H2v6h3.5l5.5 5zM15 8a5.5 5.5 0 0 1 0 8M18 5a9.6 9.6 0 0 1 0 14"/></symbol>
     <symbol id="icon-ten" viewBox="0 0 28 28"><path id="turn" d="M5.5 9.5A10.6 10.6 0 1 1 4 17M5.5 3.6v5.9h5.9"/><path id="ten" d="M10.7 18v-7l-2 1.3m10.8 2.2c0 4.8-5.4 4.8-5.4 0s5.4-4.8 5.4 0" stroke-width="1.55"/></symbol>
     <symbol id="icon-forward" viewBox="0 0 28 28"><use href="#turn" transform="translate(28,0) scale(-1,1)"/><use href="#ten"/></symbol>
     <symbol id="icon-follow" viewBox="0 0 24 24"><path d="M3 10V5a2 2 0 0 1 2-2h5m4 0h5a2 2 0 0 1 2 2v5m0 4v5a2 2 0 0 1-2 2h-5m-4 0H5a2 2 0 0 1-2-2v-5M7 12h10m-7-3v6m4-8v10"/></symbol>
@@ -150,7 +151,7 @@
           <button id="browse" class="primary" aria-describedby="privacy hint formats">
             <svg aria-hidden="true"><use href="#icon-folder"/></svg><span data-text="browse"></span>
           </button>
-          <button id="record" class="outline" data-title="microphone" data-label="microphone" aria-describedby="privacy">
+          <button id="record" class="outline" data-title="recordHint" data-label="microphone" aria-describedby="privacy">
             <svg aria-hidden="true"><use href="#icon-microphone"/></svg><span data-text="record"></span>
           </button>
           <div class="storage" role="status">
@@ -166,6 +167,14 @@
               <svg viewBox="0 0 240 56" aria-hidden="true"><path id="recordWave"/></svg>
               <button id="pauseRecording"><svg aria-hidden="true"><use href="#icon-pause"/></svg></button>
             </div>
+          </div>
+          <div id="recordInputs" hidden>
+            <span><svg aria-hidden="true"><use href="#icon-microphone"/></svg><span data-text="micInput"></span></span>
+            <button id="deviceAudio" type="button" aria-pressed="false">
+              <svg aria-hidden="true"><use href="#icon-sound"/></svg>
+              <span id="deviceLabel" aria-live="polite"></span>
+              <svg class="remove" aria-hidden="true"><use href="#icon-close"/></svg>
+            </button>
           </div>
           <div id="liveTranscript" hidden>
             <div class="live-header">

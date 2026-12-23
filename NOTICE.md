@@ -88,20 +88,21 @@ Instant Voice to Text downloads the following files when preparing models
 or processing a valid recording for the first time. The SDK loads them for
 joint transcription, a standalone speaker run or explicit preparation.
 The [manifest](https://github.com/pfrankov/instant-stt/blob/main/web/voice-models.js)
-pins the revisions, sizes and SHA-256 digests. The Rust and WGSL code implements
-the inference graphs directly. The web build contains neither ONNX Runtime nor
-the two checkpoints.
+pins the revisions, sizes and SHA-256 digests. The build verifies the two
+unchanged checkpoints and places them in `dist/models/`. The browser loads
+them from the app's origin on demand. The Rust and WGSL code implements
+the inference graphs directly.
 
 - Voice activity and local speaker tracks use the MIT-licensed
   [ONNX Community export](https://huggingface.co/onnx-community/pyannote-segmentation-3.0/tree/733a93b6473d019a773298e08cefa686894b1854/onnx)
   of [pyannote segmentation 3.0](https://huggingface.co/pyannote/segmentation-3.0)
   by Hervé Bredin and contributors. The file is `onnx/model.onnx`, 5,986,908 bytes.
+  See the included [MIT license](models/PYANNOTE-LICENSE).
 - Speaker embeddings use [TitaNet-S Optimized and Tuned](https://huggingface.co/notaneimu/titanet-s-optimized-onnx/tree/283246c06875a204ea6cc47d39576a4c090bbe75),
   `titanet-s-tuned.onnx`, 23,844,247 bytes. ONNX rewrites and fine-tuning
   copyright 2026 notaneimu. Derived from [NVIDIA NeMo TitaNet-S 1.19.0](https://catalog.ngc.nvidia.com/orgs/nvidia/nemo/models/titanet_small),
-  copyright NVIDIA Corporation and contributors. See the export's
-  [NOTICE](https://huggingface.co/notaneimu/titanet-s-optimized-onnx/blob/283246c06875a204ea6cc47d39576a4c090bbe75/NOTICE)
-  and [Apache License 2.0](https://huggingface.co/notaneimu/titanet-s-optimized-onnx/blob/283246c06875a204ea6cc47d39576a4c090bbe75/LICENSE).
+  copyright NVIDIA Corporation and contributors. See the included
+  [NOTICE](models/TITANET-NOTICE) and [Apache License 2.0](models/TITANET-LICENSE).
 
 ## Transcript search
 

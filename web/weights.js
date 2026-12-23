@@ -68,7 +68,14 @@ async function openDownload(spec, signal, priority) {
     // Pinned Hugging Face files resolve to signed, short-lived CDN URLs.
     redirect: spec.url.startsWith('https://huggingface.co/') ? 'follow' : 'error'
   });
-  if (response.status !== 200 || !response.body) throw Error(`Model download failed (HTTP ${response.status})`);
+  if (response.status !== 200 || !response.body) {
+    response.body?.cancel().catch(()=>{});
+    const error = Error(`Model download failed (HTTP ${response.status})`);
+    error.status = response.status;
+    const after=response.headers.get('Retry-After');
+    if (after) error.retryAfterMs=/^\d+$/.test(after) ? Number(after)*1000 : Date.parse(after)-Date.now();
+    throw error;
+  }
   return {stream:response.body, active};
 }
 

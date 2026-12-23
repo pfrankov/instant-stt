@@ -1,14 +1,13 @@
 // A real-time, two-reader Chrome microphone. Use the same local audio even
 // for the public URL. The public run has no model or request interception.
 import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
 import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {chromium} from 'playwright';
 import {serve} from '../scripts/serve.mjs';
-import {localWeights,waitForResult} from './browser-helpers.mjs';
+import {localWeights,twoReaders,waitForResult} from './browser-helpers.mjs';
 
 const live=process.argv.includes('--public');
 const standalone=process.argv.includes('--standalone');
@@ -19,10 +18,7 @@ const dir=await mkdtemp(join(tmpdir(),'instant-stt-live-'));
 const input=join(dir,'conversation.wav');
 let browser,site;
 try {
-  const inputs=[0,1820,52,1990].flatMap(s=>['-ss',String(s),'-t','8','-i','web/example-en.opus']);
-  execFileSync('ffmpeg',['-nostdin','-v','error',...inputs,'-filter_complex',
-    '[0:a][1:a][2:a][3:a]concat=n=4:v=0:a=1','-ar','16000','-ac','1','-c:a','pcm_s16le',input],
-    {timeout:30000});
+  twoReaders(input);
   site=live?{url:'https://pfrankov.github.io/instant-stt/'}:standalone?
     {url:pathToFileURL(resolve('target/instant-stt.html')).href}:await serve(0,{prefix:'/instant-stt/'});
   browser=await chromium.launch({channel:process.env.CHROME_CHANNEL??'chrome',args:[

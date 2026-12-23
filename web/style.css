@@ -136,13 +136,17 @@ html:not(.has-result) body { overflow-x:clip; }
 #record:hover:enabled { background:var(--surface); border-color:var(--accent); }
 .capturing :is(.model,#example) { display:none; }
 #recorder { z-index:1; width:min(100%,470px); text-align:center; padding:25px; border-radius:25px; background:var(--surface); box-shadow:var(--lift); border:1px solid var(--line); }
+/* Let the live text use the space left by the actual controls, including
+   translated or wrapped labels, without pushing Stop below the fold. */
+body:has(#choose.capturing) { height:100dvh; }
+main:has(#choose.capturing),#choose.capturing,.capturing #drop { min-height:0; }
 #choose.capturing { padding-block:clamp(10px,3vh,32px); }
 .capturing:has(#liveTranscript:not([hidden])) .intro :is(h1,#privacy) { display:none; }
 .capturing:has(#liveTranscript:not([hidden])) #localPromise { font-size:1.05rem; margin:0; letter-spacing:-.012em; }
 .capturing #drop { gap:18px; }
 body:has(#choose.capturing) footer { display:none; }
 .capturing #lights { height:calc(100% + 76px); }
-#recorder:has(#liveTranscript:not([hidden])) { width:min(100%,760px); }
+#recorder:has(#liveTranscript:not([hidden])) { width:min(100%,760px); display:flex; flex-direction:column; min-height:0; }
 .mic-info,.mic-actions { display:flex; justify-content:center; align-items:center; gap:16px; }
 .mic-info { color:var(--quiet); font-weight:530; gap:8px; flex-wrap:wrap; }
 #recordStatus { color:var(--ink); }
@@ -158,14 +162,23 @@ body:has(#choose.capturing) footer { display:none; }
 #pauseRecording svg { width:18px; height:18px; }
 #recorder.paused #recordMeter > svg { color:var(--muted); }
 #recorder.paused { --dot:var(--muted); }
+#recordInputs { display:flex; align-items:center; gap:12px; margin-top:12px; font-size:.84rem; font-weight:530; color:var(--quiet); }
+#recordInputs > * { display:inline-flex; align-items:center; gap:6px; min-height:34px; }
+#recordInputs svg { width:16px; height:16px; stroke-width:1.9; }
+#deviceAudio { font:inherit; padding:5px 11px; border-radius:10px; background:transparent; color:var(--accent); border:1px solid var(--edge); }
+#deviceAudio[aria-pressed=true] { background:var(--tint); border-color:transparent; }
+#deviceAudio:not([aria-pressed=true]) .remove { display:none; }
+#deviceAudio .remove { width:13px; height:13px; margin-left:2px; }
+#deviceAudio:is(:hover,:focus-visible):enabled { border-color:currentColor; }
+#deviceAudio[data-state=muted],#recorder.paused #deviceAudio { color:var(--quiet); }
 .mic-actions { margin-top:23px; gap:20px; }
 .mic-actions button { min-height:48px; }
 #cancelRecording { color:var(--quiet); }
-#liveTranscript { position:relative; margin-top:22px; text-align:start; border-block:1px solid var(--line); }
+#liveTranscript { display:flex; flex-direction:column; min-height:0; position:relative; margin-top:22px; text-align:start; border-block:1px solid var(--line); }
 .live-header { display:flex; gap:8px; align-items:center; justify-content:space-between; padding-block:18px 12px; line-height:1.4; }
 #liveHeading { font-size:1rem; font-weight:570; line-height:1.3; letter-spacing:-.015em; }
 #liveSpeakerCount { color:var(--accent); font-size:.83rem; font-weight:550; }
-#livePane { height:clamp(110px,100dvh - 478px,450px); overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-gutter:stable; overflow-anchor:none; overflow-wrap:anywhere; }
+#livePane { height:450px; min-height:75px; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-gutter:stable; overflow-anchor:none; overflow-wrap:anywhere; }
 #liveStatus { color:var(--muted); padding-block:6px 20px; }
 #livePane:focus-visible { outline-offset:3px; border-radius:4px; }
 #liveText p { display:grid; grid-template-columns:6rem minmax(0,1fr); gap:12px; padding:4px 10px 16px 0; font-size:clamp(1rem,1.6vw,1.15rem); line-height:1.55; }
@@ -695,8 +708,9 @@ main:has(+ #speakers:popover-open) #manageSpeakers svg:last-child { transform:ro
   #browse,#record { font-size:.91rem; gap:8px; padding-inline:8px; }
   #browse svg,#record svg { width:19px; height:19px; }
   #recorder { padding:20px 15px 14px; }
+  #recordInputs { gap:9px; font-size:.8rem; margin-top:8px; }
+  #deviceAudio { padding-inline:8px; }
   #liveTranscript { margin-top:12px; }
-  #livePane { height:clamp(112px,100dvh - 410px,440px); }
   #liveText p { display:block; padding-right:4px; }
   #liveText p > span { flex-direction:row; align-items:baseline; gap:10px; padding-top:0; min-height:1.45rem; }
   .live-header { padding-block:13px 8px; }
@@ -800,6 +814,9 @@ main:has(+ #speakers:popover-open) #manageSpeakers svg:last-child { transform:ro
   .intro h1 { font-size:12vw; }
   #privacy,#hint { font-size:.89rem; }
   #browse,#record { gap:6px; font-size:.82rem; }
+  #recordInputs { gap:6px; font-size:.755rem; }
+  #recordInputs > * { gap:4px; }
+  #deviceAudio { padding-inline:6px; }
   #browse svg,#record svg { width:16px; }
   .picker svg:first-child { left:11px; width:16px; }
   .picker label { left:33px; }
@@ -849,9 +866,11 @@ main:has(+ #speakers:popover-open) #manageSpeakers svg:last-child { transform:ro
   #recorder { padding-block:12px; }
   #recordMeter > svg { height:44px; }
   #recordTime { font-size:1.67rem; }
+  #recordInputs { margin-top:4px; }
+  .mic-actions button { min-height:38px; }
   #liveTranscript,.mic-actions { margin-top:8px; }
   .live-header { padding-block:7px 4px; }
-  #livePane { height:clamp(44px,100dvh - 294px,220px); }
+  #livePane { height:220px; min-height:40px; }
   #liveText p { padding-bottom:6px; }
   html.has-result body .header { min-height:43px; }
   html.has-result body .above button { min-height:34px; }
