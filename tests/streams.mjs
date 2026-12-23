@@ -6,10 +6,9 @@ import {execFileSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {chromium} from 'playwright';
-import {serve} from '../scripts/serve.mjs';
+import {testSite} from './browser-helpers.mjs';
 
-const remote=process.argv.includes('--public');
-const site=remote?{url:'https://pfrankov.github.io/instant-stt/'}:await serve(0,{prefix:'/instant-stt/'});
+const site=await testSite();
 const dir=await mkdtemp(join(tmpdir(),'instant-stt-'));
 const ffmpeg=(...args)=>execFileSync('ffmpeg',['-v','error','-nostdin',...args],{timeout:30000});
 const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL??'chrome',args:['--mute-audio']});

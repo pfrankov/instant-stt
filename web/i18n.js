@@ -272,12 +272,13 @@ export const strings = {
     'Браузер распознаёт речь, различает голоса и ищет по тексту на этом устройстве. Запись, расшифровка и поисковые запросы не отправляются на сервер.'),
   about: pick('Models and sample audio', 'Модели и пример записи'),
   models: pick('Models', 'Модели'),
+  selectingModel: pick('Selecting a model…', 'Подбираем модель…'),
   storageInfo: pick(
     'Dragging a file onto the page or opening the file picker starts the speech download from GitHub, including a small word list for some languages. Improve reuses those files. In the standalone HTML file, Download now saves speech and speaker models for offline use.',
     'Когда вы перетаскиваете файл на страницу или открываете окно выбора, браузер скачивает с GitHub пакет речи и частотный словарь, если он есть для выбранного языка. Для улучшения используются те же файлы. В локальном HTML-файле кнопка «Скачать заранее» сохраняет модели речи и голосов для работы без сети.'),
   deviceInfo: pick(
-    'Instant Voice to Text uses GigaAM v4 for English and Russian. Other languages use separate speech models. In Auto mode, WebGPU processes long recordings in batches. If the GPU is unavailable, transcription continues on the CPU using WebAssembly.',
-    'Русскую и английскую речь распознаёт GigaAM v4. Для других языков Instant Voice to Text загружает отдельные модели. В режиме «Авто» WebGPU обрабатывает несколько фрагментов длинной записи одновременно. Если видеокарта недоступна, распознавание продолжится на CPU через WebAssembly.'),
+    'The browser chooses a speech model for your device and recording language. Auto uses WebGPU when available. CPU mode runs locally with WebAssembly.',
+    'Браузер подбирает модель для вашего устройства и языка записи. В режиме «Авто» используется доступный WebGPU. В режиме CPU речь распознаётся на устройстве через WebAssembly.'),
   code: pick('Instant Voice to Text source', 'Исходный код Instant Voice to Text'),
   publicDomain: pick('Public domain in the US', 'Общественное достояние в США'),
   credits: {

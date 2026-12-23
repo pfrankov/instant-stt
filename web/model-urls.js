@@ -8,6 +8,3 @@ export function modelAsset(name) {
 }
 
 export const bilingualLanguages=Object.freeze(['ru','en']);
-export function bilingual(code) {
-  return bilingualLanguages.includes(code.toLowerCase());
-}

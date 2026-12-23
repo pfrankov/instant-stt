@@ -38,6 +38,8 @@ export async function serve(port=0, {prefix='/', directory}={}) {
 }
 
 if (resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const {url} = await serve(Number(process.env.PORT || 8787));
+  const {url} = await serve(Number(process.env.PORT || 8787),{
+    directory:process.argv.includes('--lite') ? fileURLToPath(new URL('../dist-lite/',import.meta.url)) : undefined
+  });
   console.log(url);
 }

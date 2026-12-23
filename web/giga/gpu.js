@@ -1,3 +1,5 @@
+import {deviceOptions,executionShape,hardware} from '../acceleration.js';
+
 // GigaAM v4 full-context WebGPU execution. The graph splits the model
 // and scratch buffers, so an input never needs an hour of feature maps.
 const blocks=(n,k)=>Math.ceil(n/k);
@@ -53,23 +55,11 @@ async function pipelines(device,module,layout,names) {
   return Object.fromEntries(entries);
 }
 
-// The larger FP16 tile uses 16 KiB of shared memory. The extra predictor
-// lanes let one workgroup update all 320 recurrent channels together.
-export function executionShape(adapter, half) {
-  const {limits} = adapter;
-  const wide = half && adapter.info?.vendor === 'apple' &&
-    limits.maxComputeWorkgroupStorageSize >= 16384 &&
-    limits.maxComputeWorkgroupSizeX >= 320 && limits.maxComputeInvocationsPerWorkgroup >= 320;
-  return wide
-    ? {batch:4, tile:64, lanes:320, windows:64, lookahead:true}
-    : {batch:2, tile:32, lanes:256, windows:32, lookahead:false};
-}
-
 export class GigaGPU {
   static async create(pack,shaders,{batch,packed=true,fp32=false}={}) {
     if(!navigator.gpu)throw Error('WebGPU requires a supported browser and a secure origin');
     const adapter=await navigator.gpu.requestAdapter({powerPreference:'high-performance'});
-    if(!adapter||adapter.info?.isFallbackAdapter)throw Error('No hardware WebGPU adapter');
+    if(!hardware(adapter))throw Error('No hardware WebGPU adapter');
     const half=!fp32&&adapter.features.has('shader-f16');
     const shape=executionShape(adapter,half);
     batch??=shape.batch;
@@ -77,9 +67,7 @@ export class GigaGPU {
     const size=Math.max(rounded(pack.data.byteLength,16),batch*640*scratchWidth*(half?2:4));
     if(size>adapter.limits.maxStorageBufferBindingSize||size>adapter.limits.maxBufferSize)
       throw Error('This adapter cannot hold the requested batch and checkpoint');
-    const device=await adapter.requestDevice({requiredFeatures:half?['shader-f16']:[],
-      requiredLimits:{maxBufferSize:Math.max(size,268435456),maxStorageBufferBindingSize:Math.max(size,134217728),
-        maxComputeWorkgroupSizeX:shape.lanes,maxComputeInvocationsPerWorkgroup:shape.lanes}});
+    const device=await adapter.requestDevice(deviceOptions(shape.lanes,half,size));
     let model;
     try{
       model=new GigaGPU(device,batch,packed,half,shape);

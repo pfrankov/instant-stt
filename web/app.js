@@ -1,5 +1,5 @@
-import { importPreferences } from './profile.js';
-import { initDisplay, showResult } from './display.js';
+import {languageName,mb,showExample,finishStartup} from './landing.js';
+import { showResult } from './display.js';
 import { recordVoice } from './microphone.js';
 import { liveTranscript } from './live-transcript.js';
 import { initSpeakers } from './speakers.js';
@@ -8,11 +8,11 @@ import { initReader, addWindow, addWaveform, resetReader, openReader, setTotal, 
 import { bytes, prepareRuntime } from './resource.js';
 import { searchModelFor } from './search-models.js';
 import { forgetSearchFiles, saveSearchFiles } from './search.js';
-import { Transcriber, languages, modelFor, forgetModel } from './transcriber.js';
+import { Transcriber, modelFor, forgetModel } from './transcriber.js';
 import { fileModelState, preloadSpeech, prepareFileModels } from './file-models.js';
 import { groupState } from './models.js';
-import { languageNames, locale } from './languages.js';
-import { localizePage, ui, strings } from './i18n.js';
+import { locale } from './languages.js';
+import { ui, strings } from './i18n.js';
 import { examples } from './examples.js';
 import { demoScore } from './demo-score.js';
 import { clock, transcript, filename, processingRate } from './export.js';
@@ -32,9 +32,6 @@ let recordedFile;
 // A drop or Home can supersede another one while the previous job unwinds.
 let navigation = 0;
 
-try { importPreferences(localStorage,document.documentElement); } catch { /* Storage is optional. */ }
-localizePage();
-initDisplay();
 const speakers = initSpeakers(parts => {
   segments = parts;
   resetCopy();
@@ -42,14 +39,6 @@ const speakers = initSpeakers(parts => {
   resetEngine();
   return refreshModel();
 });
-
-const languageName = languageNames(ui);
-
-const labels = languages.map(code => [code, languageName(code)])
-  .sort((a, b) => a[1].localeCompare(b[1], ui));
-for (const [value, label] of labels) {
-  language.add(new Option(label, value, value === ui, value === ui));
-}
 
 const score = demoScore();
 const quality = initQuality({
@@ -73,23 +62,7 @@ const quality = initQuality({
 });
 initReader(quality.edit);
 
-const mb = (bytes, maximumFractionDigits = 1) =>
-  (bytes / 1e6).toLocaleString(ui, { maximumFractionDigits }) + strings.mb;
 const downloadSize = ({ loaded, total }) => strings.percent(loaded / total) + strings.of + mb(total);
-
-function showExample(code) {
-  const sample = examples[code];
-  $('example').hidden = $('credits').hidden = !sample;
-  $('about').textContent = sample ? strings.about : strings.models;
-  if (!sample) return;
-  const size = mb(sample.bytes, 2);
-  $('bookTitle').lang = $('bookLink').lang = code;
-  $('bookTitle').textContent = $('bookLink').textContent = sample.title;
-  document.querySelector('.metadata').textContent = strings.hour + ' · ' + size;
-  $('example').setAttribute('aria-label', [strings.example, sample.title, strings.hour, size].join(', '));
-  $('bookLink').href = sample.source;
-  $('readers').textContent = strings.credits[code];
-}
 
 function resetEngine() {
   clearTimeout(idleTimer);
@@ -131,7 +104,7 @@ function cancelPreload() {
 function takeMissing() {
   const plan = filePlan;
   filePlan = null;
-  return plan?.code === language.value ? plan.missing : undefined;
+  return plan?.code === language.value && plan.backend===backend.value ? plan.missing : undefined;
 }
 window.addEventListener('blur', () => { filePlan = null; });
 
@@ -148,7 +121,7 @@ function preload(source) {
   const job = preloading = {controller, source};
   const code = language.value;
   preloadSpeech(code, controller.signal, {
-    missing:takeMissing(),
+    missing:takeMissing(),backend:backend.value,
     onSpeech() { if (!controller.signal.aborted) warmSpeech(); }
   }).finally(() => {
     if (preloading === job) preloading = null;
@@ -213,43 +186,52 @@ $('forgetSearch').onclick = async () => {
 
 async function refreshModel() {
   const code = language.value;
-  const plan = filePlan = {code};
+  const plan = filePlan = {code,backend:backend.value};
   refreshSearchCache();
-  const spec = modelFor(code);
+  const spec = modelFor(code,plan.backend);
+  const giga = spec.engine==='gigaam';
+  const name=giga?'GigaAM v4':'TinyASR';
+  // A busy IndexedDB must not hide the download offer. A click during
+  // this check joins the normal verified load for the selected model.
+  if(!preparing && !$('modelStatus').textContent.startsWith(name)){
+    $('modelStatus').textContent=name;
+    $('prepare').hidden=false;
+  }
   language.title = languageName(code);
   language.classList.toggle('long', language.title.length > 10);
   showExample(code);
-  $('package').textContent = [spec.name, mb(spec.archiveSize), spec.languages.map(languageName).join(', ')].join(' · ');
-  const {speech, session, bytes, missing} = await fileModelState(code);
-  if (code !== language.value || preparing) return;
+  $('package').textContent = [giga?spec.name:'TinyASR', mb(spec.archiveSize), spec.languages.map(languageName).join(', ')].join(' · ');
+  $('modelSource').textContent=giga?'GigaAM v4':'TinyASR';
+  $('modelSource').href=giga?'https://huggingface.co/ai-sage/GigaAM-v4':'https://github.com/dkaraush/tinyasr';
+  const {speech, session, bytes, missing} = await fileModelState(code,plan.backend);
+  if (code !== language.value || plan.backend!==backend.value || preparing) return;
   plan.missing = missing;
-  $('modelStatus').textContent = bytes ? strings.models + ' · ' + mb(bytes) :
-    session ? strings.session : strings.saved;
+  const state=bytes ? mb(bytes) : session ? strings.session : strings.saved;
+  $('modelStatus').textContent = name + ' · ' + state;
   $('prepare').hidden = !bytes;
   $('forget').hidden = Boolean(current) || speech === 'missing';
 }
 
-language.onchange = () => {
+language.onchange = backend.onchange = () => {
   cancelPreload();
   savingSearch?.abort();
   resetEngine();
   $('problem').hidden = true;
   refreshModel();
 };
-backend.onchange = resetEngine;
 
 $('prepare').onclick = async () => {
   if (preparing) return preparing.abort();
   preparing = new AbortController();
   $('problem').hidden = true;
-  $('record').disabled = $('browse').disabled = $('example').disabled = language.disabled = true;
+  $('record').disabled = $('browse').disabled = $('example').disabled = language.disabled = backend.disabled = true;
   $('forgetSpeakers').disabled = $('forgetSearch').disabled = $('saveSearch').disabled = true;
   $('prepareLabel').textContent = strings.cancel;
   $('modelStatus').textContent = strings.connecting;
   const status = $('modelStatus');
   try {
     const downloading = prepareFileModels(language.value, preparing.signal, {
-      missing:takeMissing(),
+      missing:takeMissing(),backend:backend.value,
       onProgress(data) {
         if (data.type === 'download') {
           status.textContent = strings.downloadModels + ' · ' + downloadSize(data);
@@ -275,7 +257,7 @@ $('prepare').onclick = async () => {
   } finally {
     status.style.removeProperty('--received');
     preparing = null;
-    $('record').disabled = $('browse').disabled = $('example').disabled = language.disabled = false;
+    $('record').disabled = $('browse').disabled = $('example').disabled = language.disabled = backend.disabled = false;
     $('forgetSpeakers').disabled = $('saveSearch').disabled = false;
     $('forgetSearch').disabled = Boolean(savingSearch);
     $('prepareLabel').textContent = strings.prepare;
@@ -290,7 +272,7 @@ $('forget').onclick = async () => {
   resetEngine();
   $('forget').disabled = true;
   try {
-    await forgetModel(language.value);
+    await forgetModel(language.value,backend.value);
     await refreshModel();
   } catch {
     $('problem').hidden = false;
@@ -299,6 +281,7 @@ $('forget').onclick = async () => {
     $('forget').disabled = false;
   }
 };
+finishStartup();
 refreshModel();
 
 function showEngine({ backend, fallback, cpuWorkers }) {
@@ -576,7 +559,7 @@ async function recognize(file, signal, {finish:finishLive, previous}) {
   try {
     if (!file) {
       const [source] = await Promise.all([
-        bytes(examples[language.value].file, signal), prepareRuntime(signal)
+        bytes(examples[language.value].file, signal), prepareRuntime(signal,modelFor(language.value,backend.value))
       ]);
       file = new File([source], $('filename').textContent, {type: 'audio/ogg'});
       signal.throwIfAborted();
@@ -717,7 +700,7 @@ $('record').onclick = async () => {
   // A previously allowed mic normally opens within one 128 ms audio block.
   // Only prime downloads when permission is still pending after that.
   if (!missing || missing.size) prime=setTimeout(()=>{
-    if(!controller.signal.aborted) preloadSpeech(language.value,controller.signal,{missing,recording:true});
+    if(!controller.signal.aborted) preloadSpeech(language.value,controller.signal,{missing,recording:true,backend:backend.value});
   },128);
   const take=await finished;
   clearTimeout(prime);

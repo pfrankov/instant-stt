@@ -10,7 +10,9 @@ repository = "https://github.com/pfrankov/instant-stt"
 crate-type = ["cdylib", "rlib"]
 
 [features]
-default = ["gpu"]
+default = ["gpu", "tiny", "giga"]
+tiny = []
+giga = []
 gpu = ["dep:wgpu", "dep:bytemuck", "dep:futures-channel", "dep:gloo-timers", "dep:futures-util"]
 
 [dependencies]

@@ -3,11 +3,9 @@
 import assert from 'node:assert/strict';
 import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
-import {join,resolve} from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {join} from 'node:path';
 import {chromium} from 'playwright';
-import {serve} from '../scripts/serve.mjs';
-import {localWeights,twoReaders,waitForResult} from './browser-helpers.mjs';
+import {localWeights,twoReaders,waitForResult,testSite} from './browser-helpers.mjs';
 
 const live=process.argv.includes('--public');
 const standalone=process.argv.includes('--standalone');
@@ -19,8 +17,7 @@ const input=join(dir,'conversation.wav');
 let browser,site;
 try {
   twoReaders(input);
-  site=live?{url:'https://pfrankov.github.io/instant-stt/'}:standalone?
-    {url:pathToFileURL(resolve('target/instant-stt.html')).href}:await serve(0,{prefix:'/instant-stt/'});
+  site=await testSite({standalone});
   browser=await chromium.launch({channel:process.env.CHROME_CHANNEL??'chrome',args:[
     '--mute-audio','--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream',
     '--use-file-for-fake-audio-capture='+input

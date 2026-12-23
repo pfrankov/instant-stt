@@ -25,15 +25,21 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Build and verify the speech and speaker models
+      - name: Build the independent TinyASR app
         run: |
           rustup target add wasm32-unknown-unknown
           npm ci --no-audit --no-fund
-          npm run standalone
+          npm run standalone:lite
+          node tests/browser.mjs --lite --smoke
+      - name: Build the automatic app with separate speech workers
+        run: npm run standalone
       - name: Test the application at its project URL
         run: |
           npm test
           node tests/browser.mjs --smoke
+          node tests/model-selection.mjs
+          python3 scripts/package-site.py
+          cp target/downloads/* dist/
           echo "$GITHUB_SHA" > dist/revision.txt
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

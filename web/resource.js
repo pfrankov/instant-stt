@@ -14,15 +14,15 @@ export async function bytes(name, signal, timeoutMs = 120000) {
   }
 }
 
-// Compile once and share the WebAssembly.Module with all workers. With prefetch, even a
-// newly-created worker after an offline backend switch needs no network.
-let runtime, pending;
-async function loadRuntime(signal) {
+// Each speech worker is compiled with its own WASM module. Its helpers
+// share that module. Only a selected engine is fetched or compiled.
+const runtimes=new Map();
+async function loadRuntime(prefix,signal) {
   const [code, wasm] = await Promise.all([
-    bytes('worker.js', signal), bytes('runtime_bg.wasm', signal).then(bytes => WebAssembly.compile(bytes))
+    bytes(prefix+'worker.js', signal), bytes(prefix+'runtime_bg.wasm', signal).then(bytes => WebAssembly.compile(bytes))
   ]);
   signal?.throwIfAborted();
-  return runtime = {
+  return {
     worker: URL.createObjectURL(new Blob([code], {type:'text/javascript'})),
     wasm
   };
@@ -30,14 +30,17 @@ async function loadRuntime(signal) {
 
 // A click may land during warmup. Share the in-flight fetch and compilation,
 // but let each caller cancel immediately without stopping other consumers.
-export async function prepareRuntime(signal) {
+export async function prepareRuntime(signal,model) {
   signal?.throwIfAborted();
-  if (runtime) return runtime;
-  if (!pending) {
-    const controller = new AbortController();
-    pending = { controller, ready:loadRuntime(controller.signal), users:0 };
+  const prefix=model?.engine==='gigaam' ? 'giga/' : '';
+  let job=runtimes.get(prefix);
+  if (!job) {
+    const controller=new AbortController();
+    job={controller,users:0};
+    job.ready=loadRuntime(prefix,controller.signal).then(runtime=>job.runtime=runtime);
+    runtimes.set(prefix,job);
   }
-  const job = pending;
+  if(job.runtime)return job.runtime;
   job.users++;
   let cancel;
   try {
@@ -49,8 +52,8 @@ export async function prepareRuntime(signal) {
     return await Promise.race([job.ready, cancelled]);
   } finally {
     signal?.removeEventListener('abort', cancel);
-    if (!--job.users) {
-      pending = null;
+    if (!--job.users && !job.runtime) {
+      runtimes.delete(prefix);
       job.controller.abort();
     }
   }

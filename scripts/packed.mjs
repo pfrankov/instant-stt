@@ -14,10 +14,10 @@ function decode(encoded, mime) {
     : bytes.buffer;
 }
 
-export function runtimeAssets(worker, wasm) {
+export function runtimeAssets(worker, wasm, prefix='') {
   return {
-    'worker.js':['text/javascript', worker],
-    'runtime_bg.wasm':['application/gzip', gzipSync(wasm,{level:9})]
+    [prefix+'worker.js']:['text/javascript', worker],
+    [prefix+'runtime_bg.wasm']:['application/gzip', gzipSync(wasm,{level:9})]
   };
 }
 

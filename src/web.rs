@@ -93,16 +93,18 @@ impl SpeakerWindows {
     }
 }
 
-#[wasm_bindgen]
+// Only the TinyASR worker exports these bindings. Both workers share the
+// media and speaker APIs, so unused speech code can be dropped by the linker.
+#[cfg_attr(feature = "tiny", wasm_bindgen)]
 pub struct PreparedSpeech {
     backend: String,
     #[cfg(feature = "gpu")]
     program: Result<crate::gpu::Program, String>,
 }
 
-#[wasm_bindgen]
+#[cfg_attr(feature = "tiny", wasm_bindgen)]
 impl PreparedSpeech {
-    #[wasm_bindgen(getter)]
+    #[cfg_attr(feature = "tiny", wasm_bindgen(getter))]
     pub fn available(&self) -> bool {
         #[cfg(feature = "gpu")]
         return self.program.is_ok();
@@ -111,7 +113,7 @@ impl PreparedSpeech {
     }
 }
 
-#[wasm_bindgen]
+#[cfg_attr(feature = "tiny", wasm_bindgen)]
 pub struct Multilingual {
     encoder: Encoder,
     prefix: Option<crate::graph::Prefix>,
@@ -170,27 +172,27 @@ impl Features {
     }
 }
 
-#[wasm_bindgen]
+#[cfg_attr(feature = "tiny", wasm_bindgen)]
 pub struct Encoding {
-    #[wasm_bindgen(readonly)]
+    #[cfg_attr(feature = "tiny", wasm_bindgen(readonly))]
     pub samples: usize,
     projection: Vec<f32>,
     levels: Vec<u8>,
 }
 
-#[wasm_bindgen]
+#[cfg_attr(feature = "tiny", wasm_bindgen)]
 impl Encoding {
     pub fn into_projection(self) -> Vec<f32> {
         self.projection
     }
 
-    #[wasm_bindgen(getter)]
+    #[cfg_attr(feature = "tiny", wasm_bindgen(getter))]
     pub fn levels(&self) -> Vec<u8> {
         self.levels.clone()
     }
 }
 
-#[wasm_bindgen]
+#[cfg_attr(feature = "tiny", wasm_bindgen)]
 pub struct TokenDecoder {
     model: Decoder,
     frames: Vec<u16>,
@@ -200,7 +202,7 @@ pub struct TokenDecoder {
     history: Option<crate::decoder::History>,
 }
 
-#[wasm_bindgen]
+#[cfg_attr(feature = "tiny", wasm_bindgen)]
 impl TokenDecoder {
     pub fn set_live(&mut self, enabled: bool) {
         self.history = enabled.then(Default::default);
@@ -281,14 +283,14 @@ impl TokenDecoder {
     }
 }
 
-#[wasm_bindgen(getter_with_clone)]
+#[cfg_attr(feature = "tiny", wasm_bindgen(getter_with_clone))]
 pub struct Reading {
     pub text: String,
     pub frames: Vec<u16>,
     pub gap: f32,
 }
 
-#[wasm_bindgen(getter_with_clone)]
+#[cfg_attr(feature = "tiny", wasm_bindgen(getter_with_clone))]
 pub struct Candidate {
     pub text: String,
     pub frames: Vec<u16>,
@@ -308,7 +310,7 @@ fn candidates(paths: Vec<(f32, crate::decoder::Decoded)>) -> Vec<Candidate> {
         .collect()
 }
 
-#[wasm_bindgen(getter_with_clone)]
+#[cfg_attr(feature = "tiny", wasm_bindgen(getter_with_clone))]
 pub struct Segment {
     pub samples: usize,
     pub levels: Vec<u8>,
@@ -319,7 +321,7 @@ pub struct Segment {
     substitutions: Vec<u16>,
 }
 
-#[wasm_bindgen]
+#[cfg_attr(feature = "tiny", wasm_bindgen)]
 impl Segment {
     pub fn take_substitutions(&mut self) -> Vec<u16> {
         std::mem::take(&mut self.substitutions)
@@ -330,7 +332,7 @@ impl Segment {
     }
 }
 
-#[wasm_bindgen]
+#[cfg_attr(feature = "tiny", wasm_bindgen)]
 impl Multilingual {
     // A failed attempt is consumed by the usual backend selection logic.
     // Auto can use the CPU. A strict WebGPU request reports the error.
@@ -371,12 +373,12 @@ impl Multilingual {
         .map_err(|e| JsError::new(&e))
     }
 
-    #[wasm_bindgen(getter)]
+    #[cfg_attr(feature = "tiny", wasm_bindgen(getter))]
     pub fn backend(&self) -> String {
         self.encoder.backend().into()
     }
 
-    #[wasm_bindgen(getter)]
+    #[cfg_attr(feature = "tiny", wasm_bindgen(getter))]
     pub fn fallback(&self) -> Option<String> {
         self.encoder.fallback().map(String::from)
     }

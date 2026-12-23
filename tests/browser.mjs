@@ -3,28 +3,29 @@
 // speaker transfer. Public checks always use the real network.
 import assert from 'node:assert/strict';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
-import {join,resolve} from 'node:path';
-import {pathToFileURL} from 'node:url';
-import {chromium,webkit} from 'playwright';
-import {serve} from '../scripts/serve.mjs';
+import {join} from 'node:path';
+import {chromium,webkit,devices} from 'playwright';
 import {wordErrors,normalizeWords} from '../web/wer.js';
 import {examples} from '../web/examples.js';
-import {localWeights,waitForResult} from './browser-helpers.mjs';
+import {localWeights,waitForResult,testSite} from './browser-helpers.mjs';
 
 const remote=process.argv.includes('--public');
 const smoke=process.argv.includes('--smoke');
+const lite=process.argv.includes('--lite');
+const mobile=process.argv.includes('--mobile');
+const tiny=lite || mobile || smoke; // smoke explicitly exercises CPU mode
 const offline=process.argv.includes('--standalone');
 const benchmark=process.argv.includes('--benchmark');
 if(benchmark && (offline || smoke))throw Error('Run --benchmark separately from --smoke and --standalone.');
 const evidence=process.env.EVIDENCE;
 const channel=process.env.CHROME_CHANNEL??'chrome';
-const base='https://pfrankov.github.io/instant-stt/';
-const site=remote?{url:base}:offline?{url:pathToFileURL(resolve('target/instant-stt.html')).href}:
-  await serve(0,{prefix:'/instant-stt/'});
+const site=await testSite({standalone:offline});
 const browser=channel==='webkit'?await webkit.launch():await chromium.launch({channel,args:['--mute-audio']});
 const issues=[],requests=[];
 const gpuModel=/\/models\/gigaam-v4-[a-f0-9]+\.bin/;
-const page=await browser.newPage({locale:'ru-RU',colorScheme:'dark',viewport:{width:1360,height:850}});
+const smallModel=/\/models\/en-ru-uk-[a-f0-9]+\.bin/;
+const device=mobile?devices[channel==='webkit'?'iPhone 15':'Pixel 7']:{viewport:{width:1360,height:850}};
+const page=await browser.newPage({...device,locale:'ru-RU',colorScheme:'dark'});
 page.setDefaultTimeout(35000);
 const el=id=>page.locator('#'+id);
 
@@ -118,24 +119,28 @@ try{
   assert.equal(await page.title(),'Instant Voice to Text');
   assert.equal(await el('language').inputValue(),'ru');
   assert.equal(await el('language').locator('option').count(),94);
-  assert.match(await el('package').textContent(),/GigaAM v4 INT4/);
-  assert.doesNotMatch(await page.locator('body').innerText(),/TinyASR|instant-stt/i);
+  if (smoke) await el('backend').selectOption('cpu');
+  await el('modelStatus').filter({hasText:tiny?'TinyASR':'GigaAM'}).waitFor();
+  assert.match(await el('package').textContent(),tiny?/TinyASR/:/GigaAM v4 INT4/);
+  assert.doesNotMatch(await page.locator('body').innerText(),tiny?/GigaAM|instant-stt/i:/TinyASR|instant-stt/i);
+  assert.ok(await el('prepare').isVisible());
   assert.ok(!requests.some(url=>gpuModel.test(url)||/\.(?:gz|onnx|bin|safetensors)$/.test(url)));
   await capture('start');
   await page.setViewportSize({width:390,height:844});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await capture('start-mobile');
-  await page.setViewportSize({width:1360,height:850});
+  if(!mobile)await page.setViewportSize({width:1360,height:850});
   for(const code of ['uk','de','en','ru']){
     await el('language').selectOption(code);
     assert.equal(await el('example').isVisible(),code==='en'||code==='ru');
-    assert.equal((await el('package').textContent()).includes('GigaAM'),['en','ru'].includes(code));
+    assert.equal((await el('package').textContent()).includes('GigaAM'),!tiny && ['en','ru'].includes(code));
   }
   if(benchmark){
     for(const lang of ['en','ru'])await benchmarkSample(lang);
   }else if(offline&&smoke){
     // The portable HTML includes its worker and runtime. Exercise the actual
     // controls after a disconnected reload, without importing a sibling SDK.
+    await el('modelStatus').filter({hasText:'TinyASR'}).waitFor();
     await el('prepare').click();
     await page.waitForFunction(()=>document.querySelector('#prepare').hidden||
       !document.querySelector('#problem').hidden,null,{timeout:180000});
@@ -143,8 +148,8 @@ try{
     const count=requests.length;
     await page.context().setOffline(true);
     await page.reload();
-    await el('modelStatus').filter({hasText:'Модели в кеше браузера'}).waitFor();
     await el('backend').selectOption('cpu');
+    await el('modelStatus').filter({hasText:'Модели в кеше браузера'}).waitFor();
     await el('audio').setInputFiles('tests/fixtures/ru.wav');
     await waitForResult(page,{timeout:60000});
     assert.equal(await el('engine').innerText(),'CPU · WASM');
@@ -157,37 +162,14 @@ try{
   }else if(smoke){
     const result=await page.evaluate(async()=>{
       const {modelFor,languages}=await import('./transcriber.js');
-      const files=languages.map(lang=>[lang,modelFor(lang).name]);
-      return {files,count:files.length,english:modelFor('en'),russian:modelFor('ru'),uk:modelFor('uk')};
+      const files=languages.map(lang=>[lang,modelFor(lang,'cpu').name]);
+      return {files,count:files.length,english:modelFor('en','cpu'),russian:modelFor('ru','cpu'),uk:modelFor('uk','cpu')};
     });
     assert.equal(result.count,94);
     assert.equal(result.english.url,result.russian.url);
-    assert.notEqual(result.uk.url,result.russian.url);
-    assert.equal(result.files.filter(([,name])=>name==='GigaAM v4 INT4').length,2);
-    const migration=await page.evaluate(async()=>{
-      const {modelFor,cacheState}=await import('./models.js');
-      const current=modelFor('ru'),neighbour=modelFor('fr').archiveSha256;
-      const key=current.archiveSha256,old=current.replaces;
-      if(!old||key===old)throw Error('Invalid archive transition');
-      await cacheState(key);
-      const db=await new Promise((resolve,reject)=>{
-        const open=indexedDB.open('instant-stt-models',1);
-        open.onsuccess=()=>resolve(open.result);
-        open.onerror=()=>reject(open.error);
-      });
-      try{
-        await new Promise((resolve,reject)=>{
-          const tx=db.transaction(['usage','weights'],'readwrite');
-          const store=tx.objectStore('weights');
-          store.put(new Uint8Array(4),old);
-          store.put(new Uint8Array(1),neighbour);
-          tx.objectStore('usage').put([old,neighbour],'recent');
-          tx.oncomplete=resolve;
-          tx.onabort=()=>reject(tx.error);
-        });
-        return {key,old,neighbour};
-      }finally{db.close();}
-    });
+    assert.equal(result.uk.url,result.russian.url);
+    assert.equal(result.russian.engine,'tinyasr');
+    assert.equal(result.files.filter(([,name])=>name==='GigaAM v4 INT4').length,0);
     const picker=await page.evaluateHandle(()=>document.body.appendChild(document.createElement('input')));
     await picker.evaluate(n=>{n.type='file';n.hidden=true;});
     await picker.asElement().setInputFiles('tests/fixtures/ru.wav');
@@ -211,11 +193,6 @@ try{
     }
     assert.equal(requests.filter(url=>url.includes('/models/segmentation-')).length,remote?1:2);
     assert.equal(requests.filter(url=>url.includes('/models/embedding-')).length,1);
-    const slots=await page.evaluate(async ({key,old,neighbour})=>{
-      const {cacheState}=await import('./models.js');
-      return Promise.all([key,old,neighbour].map(cacheState));
-    },migration);
-    assert.deepEqual(slots,['saved','missing','saved']);
     console.log('WASM',JSON.stringify(measured));
   }else{
     for(const lang of ['ru','en']){
@@ -259,6 +236,7 @@ try{
       assert.equal(await verifyScore(lang,'restored'),text);
       if(lang==='ru'){
         assert.ok(!requests.some(url=>url.includes('safetensors')));
+        if(await el('query').isHidden())await el('searchAction').click();
         await el('query').fill('Александр');
         await page.locator('#text mark.current').first().waitFor();
         await el('clearQuery').click();
@@ -271,9 +249,16 @@ try{
     await waitForResult(page);
     assert.match(await el('text').textContent(),/полчаса/i);
     assert.ok(await el('wer').isHidden());
+    if(tiny){
+      // This recording has different acoustic alternatives in each decoder.
+      await page.locator('#text i').filter({hasText:/необычной/i}).first().click({modifiers:['Alt']});
+      await page.locator('#wordChoices[aria-busy=false] button').filter({hasText:/обычной/i}).first().waitFor();
+      await page.keyboard.press('Escape');
+      await page.locator('#wordDialog[open]').waitFor({state:'detached'});
+    }
     await page.locator('#text i').filter({hasText:/полчаса/i}).first().click({modifiers:['Alt']});
     await page.locator('#wordDialog[open]').waitFor();
-    await page.locator('#wordChoices[aria-busy=false]').waitFor();
+    await page.locator('#wordChoices[aria-busy=false]').waitFor({state:tiny?'attached':'visible'});
     await el('wordValue').fill('полчасика');
     await el('saveWord').click();
     await page.locator('#text').filter({hasText:/полчасика/i}).waitFor();
@@ -288,7 +273,9 @@ try{
     await el('browse').waitFor();
     assert.ok(!requests.some(url=>url.includes('en-ru-uk.tzf')));
   }
-  assert.equal(requests.filter(url=>gpuModel.test(url)).length,1);
+  assert.equal(requests.filter(url=>gpuModel.test(url)).length,Number(!tiny));
+  assert.equal(requests.filter(url=>smallModel.test(url)).length,Number(tiny));
+  if(tiny)assert.ok(!requests.some(url=>url.includes('/giga/')));
   assert.deepEqual(issues,[]);
   console.log('PASS',site.url,browser.version(),smoke?'smoke':'both books');
 }catch(error){

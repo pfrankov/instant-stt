@@ -29,11 +29,16 @@ The [browser requires a video track](https://www.w3.org/TR/screen-capture/#dom-m
 
 ## Recognition
 
-The recording selector covers **94 languages and regional variants**. English and Russian share one [GigaAM v4 INT4 package](models/README.md) of 49.81 MB. The other 92 choices use their own multilingual speech packages. Only the selected model is requested. [Sources and licenses](NOTICE.md).
+The home screen shows the selected model and the size of the remaining download. Click **Download now** to prepare it, or start with a recording. The app chooses the speech engine before requesting any weights.
 
-The first pass uses WebGPU for the spectrogram, encoder and RNN-T decoder on supported devices. Automatic mode can run the same model on CPU with WebAssembly SIMD. On **Improve**, GigaAM re-encodes the file and searches up to five token histories. On GPU systems the encoder works on the next pair of windows while the CPU scores the current hypotheses. No new weights are required.
+| Device or mode | English and Russian | English download | Russian download |
+|---|---|---:|---:|
+| Phone, tablet, CPU mode or limited GPU | TinyASR | 63.56 MB | 64.22 MB |
+| Computer with a suitable WebGPU device | GigaAM v4 INT4 | 79.97 MB | 80.63 MB |
 
-The first model download is **80.63 MB for Russian** or **79.97 MB for English**, including speaker detection and a word frequency table. Switching between the two languages reuses the same speech model. The app starts preparing weights when you drag in a file, open the picker, start recording or choose a sample. It verifies downloads before caching them. Semantic search downloads its model only on demand.
+The totals include speaker detection and the language’s word list. The two languages share one speech checkpoint per engine. Switching between them downloads only a missing word list. **Improve** reuses the selected engine and weights. Semantic search downloads its model on demand.
+
+The [device check](web/acceleration.js) looks for a hardware WebGPU adapter, half precision and the buffer and workgroup limits required by the encoder. This includes supported Macs using Metal through WebGPU. TinyASR can use WebGPU or WebAssembly SIMD on CPU. The other 92 languages and regional variants use multilingual speech models on all devices. [Model details](models/README.md) · [Sources and licenses](NOTICE.md)
 
 Both speaker models come from the same site as the app. If a transfer is interrupted, only that file is retried once during the current transcription. A verified model already saved in your browser is reused.
 
@@ -41,11 +46,14 @@ Both speaker models come from the same site as the app. If a transfer is interru
 
 ## Run locally
 
-For microphone and device audio together, use the [web app](https://pfrankov.github.io/instant-stt/) or build from source.
+| Build | Portable HTML | Site and sources | Start after unzipping |
+|---|---|---|---|
+| Automatic | [HTML](https://pfrankov.github.io/instant-stt/instant-stt.html) | [ZIP](https://pfrankov.github.io/instant-stt/instant-stt.zip) | `node scripts/serve.mjs` |
+| Lite · TinyASR only | [HTML](https://pfrankov.github.io/instant-stt/instant-stt-lite.html) | [ZIP](https://pfrankov.github.io/instant-stt/instant-stt-lite.zip) | `node scripts/serve.mjs --lite` |
 
-**Single HTML file.** [Download instant-stt.html](https://github.com/pfrankov/instant-stt/releases/download/v0.2.0/instant-stt.html) and open it in Chrome. Both examples are built in. While online, choose a recording language and click **Download now**. To save the search model too, open **Models and sample audio**. Reopen the same file in the same browser profile for offline use.
+**Single file.** Save the HTML link to disk and open it in a browser with WebAssembly JSPI. Both examples are built in. While online, select the recording language and processing mode, then click **Download now**. To save the search model too, open **Models and sample audio**. Use the same file, mode and browser profile offline.
 
-**Local site.** Download the [site and sources](https://github.com/pfrankov/instant-stt/releases/download/v0.2.0/instant-stt-compact.zip), unzip it and run `node scripts/serve.mjs` inside `instant-stt` with Node.js 22 or later. The archive includes the English and Russian speech model. Other models are fetched on first use.
+**Local site.** Unzip the archive and run the command above inside `instant-stt` with Node.js 22 or later. Both archives include speaker detection and their English, Russian and Ukrainian speech weights. [Verify the downloads](https://pfrankov.github.io/instant-stt/SHA256SUMS.txt).
 
 To build from source, use Node.js 24, stable Rust with rustup, curl and a browser with WebAssembly JSPI. Chrome is used in the browser checks. All commands run from this repository's root.
 
@@ -56,9 +64,9 @@ npm run build
 npm start
 ```
 
-Open the printed localhost address. The build verifies the [speech model](https://github.com/pfrankov/instant-stt/releases/tag/gigaam-v4-compact-1) and [speaker models](NOTICE.md#speaker-models), caches them under `.cache/` and copies them into `dist/models/`. The web server serves `dist/`. Model inference needs no backend, Python installation, API key or browser extension.
+Open the printed localhost address. The build verifies the [speech](models/README.md) and [speaker](NOTICE.md#speaker-models) models and caches them under `.cache/`. The automatic site in `dist/` serves separate WASM modules and workers. A recording loads only the selected pair.
 
-Run `npm run standalone` to build `target/instant-stt.html`. Then run `node tests/browser.mjs --standalone --smoke` to verify that a saved model transcribes and reviews a file on CPU after a disconnected reload.
+Run `npm run build:lite` and `npm run start:lite` to serve `dist-lite/`. This build skips GigaAM entirely. The corresponding single-file commands are `npm run standalone` and `npm run standalone:lite`. Both write to `target/`.
 
 ## Verify
 
@@ -66,7 +74,10 @@ Run `npm run standalone` to build `target/instant-stt.html`. Then run `node test
 npm test
 cargo test --locked
 node tests/browser.mjs --smoke
+node tests/browser.mjs --lite --smoke
+node tests/model-selection.mjs
 node tests/browser.mjs
+node tests/browser.mjs --mobile
 node tests/streams.mjs
 node tests/microphone.mjs
 node tests/first-voices.mjs
@@ -74,8 +85,8 @@ node tests/recording-permissions.mjs
 node tests/device-audio.mjs
 ```
 
-The smoke test uses CPU transcription and interrupts one speaker download locally. The full browser tests use hardware WebGPU. The last five commands require FFmpeg. Pass `--public` to the browser, streams, microphone or device audio test to check Pages.
+The smoke test uses CPU transcription and interrupts one speaker download locally. The selection test controls the reported GPU capabilities and verifies actual model downloads and cache reuse. The full browser tests use hardware WebGPU. The mobile test uses a phone browser profile. Its timings reflect the host computer. The last five commands require FFmpeg. Pass `--public` to the browser, streams, microphone or device audio test to check Pages.
 
 The device audio test plays one reader through Chrome’s test microphone and the other through a separate local tab. It checks live speaker labels, tab closure and the transcript after reloading the mixed WAV. Run `node tests/device-audio.mjs --public --warm` to measure a recording with saved models. Omit `--warm` to include the first download. [Verification scenarios in Russian](docs/scenarios.ru.md).
 
-Pushes to `main` rebuild, test and publish the site through [GitHub Actions](.github/workflows/pages.yml). The model archive remains a separate asset.
+Pushes to `main` rebuild, test and publish the site, both HTML files, ZIPs and checksums through [GitHub Actions](.github/workflows/pages.yml).

@@ -1,6 +1,12 @@
 # Speech checkpoints
 
-English and Russian share one GigaAM v4 E2E RNN-T checkpoint. The speech archive is 49,811,373 bytes. Download the [versioned model release](https://github.com/pfrankov/instant-stt/releases/tag/gigaam-v4-compact-1). The [manifest](gigaam.json) pins the byte count and SHA-256 for both the transfer and the unpacked checkpoint.
+## TinyASR
+
+The [multilingual catalogue](languages.json) covers all 94 language choices. Its shared English, Russian and Ukrainian checkpoint is `en-ru-uk.tzf.gz`, 33,400,935 bytes compressed and 38,257,705 bytes after decompression. The build verifies both hashes and publishes the archive next to the application. The Lite runtime uses this checkpoint on every device. The automatic runtime uses it for Ukrainian and for English and Russian on phones, tablets, CPU and computers without suitable WebGPU support.
+
+## GigaAM v4
+
+On compatible desktop GPUs, English and Russian share one GigaAM v4 E2E RNN-T checkpoint. The speech archive is 49,811,373 bytes. Download the [versioned model release](https://github.com/pfrankov/instant-stt/releases/tag/gigaam-v4-compact-1). The [manifest](gigaam.json) pins the byte count and SHA-256 for both the transfer and the unpacked checkpoint.
 
 The upstream [model and tokenizer](https://huggingface.co/ai-sage/GigaAM-v4/tree/9fe3ebf50c9e0cce5eed60d546938632238b6a96) are distributed under the [MIT license](GIGAAM-LICENSE). The SHA-256 of the source `model.safetensors` is `2c38690c38edbd9dfc2190f1a2dacdcfbea2a692078457fc145a6034c031840a`. Only the E2E head is used.
 

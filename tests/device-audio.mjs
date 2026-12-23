@@ -3,11 +3,9 @@
 import assert from 'node:assert/strict';
 import {mkdir,mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
-import {join,resolve} from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {join} from 'node:path';
 import {chromium} from 'playwright';
-import {serve} from '../scripts/serve.mjs';
-import {twoReaders,waitForResult} from './browser-helpers.mjs';
+import {twoReaders,waitForResult,testSite} from './browser-helpers.mjs';
 
 const title='Instant STT test reader '+process.pid;
 const dir=await mkdtemp(join(tmpdir(),'instant-stt-share-'));
@@ -23,9 +21,7 @@ try {
   assert.equal(voice.length-start,4*samples*2);
   for(let i=0;i<4;i++)(i%2 ? voice : shared).fill(0,start+2*samples*i,start+2*samples*(i+1));
   await writeFile(mic,voice);
-  site=process.argv.includes('--public')?{url:'https://pfrankov.github.io/instant-stt/'}:
-    process.argv.includes('--standalone')?{url:pathToFileURL(resolve('target/instant-stt.html')).href}:
-    await serve(0,{prefix:'/instant-stt/'});
+  site=await testSite({standalone:process.argv.includes('--standalone')});
   // Muting Chrome also silences the captured tab. Use a null audio output
   // instead, and only ever select the uniquely named local test tab.
   browser=await chromium.launch({channel:process.env.CHROME_CHANNEL??'chrome',

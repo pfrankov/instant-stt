@@ -1,10 +1,23 @@
 import {readFile} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
-import {join} from 'node:path';
+import {join,resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {serve} from '../scripts/serve.mjs';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {voiceModels} from '../web/voice-models.js';
 import {searchModelFor} from '../web/search-models.js';
+
+// Run the same scenarios against the automatic site and the isolated build.
+export async function testSite({standalone=false}={}) {
+  const lite=process.argv.includes('--lite');
+  if(process.argv.includes('--public')){
+    if(lite)throw Error('Use --mobile to exercise the public mobile path');
+    return {url:'https://pfrankov.github.io/instant-stt/'};
+  }
+  if(standalone)return {url:pathToFileURL(resolve(lite?'target/instant-stt-lite.html':'target/instant-stt.html')).href};
+  return serve(0,{prefix:'/instant-stt/',directory:lite?'dist-lite':'dist'});
+}
 
 export function waitForResult(page,options){
   return page.locator('body:has(#result:not([hidden],.processing)) #again').waitFor(options);

@@ -2,29 +2,40 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {speechCatalog} from '../scripts/model.mjs';
 import {acousticWindows,framesFor,hasSignal,recognizeWindows} from '../web/giga/windows.js';
-import {executionShape} from '../web/giga/gpu.js';
+import {executionShape} from '../web/acceleration.js';
 import {paragraphs,reading} from '../web/giga/output.js';
 import {lexicon} from '../web/giga/lexicon.js';
 import {importPreferences} from '../web/profile.js';
-import {bilingual} from '../web/model-urls.js';
 import {selectModel} from '../web/weights.js';
 
 test('each speech language is routed once, including Ukrainian from a shared source',async()=>{
   const catalog=await speechCatalog();
+  const lite=await speechCatalog({lite:true});
+  assert.equal(lite.giga,undefined);
   const languages=catalog.models.flatMap(x=>x.languages);
   assert.equal(languages.length,94);
   assert.equal(new Set(languages).size,94);
   for(const code of languages){
-    const m=selectModel(catalog,code);
-    assert.equal(m.engine==='gigaam',bilingual(code));
-    assert.equal(bilingual(code),code==='ru'||code==='en');
-    assert.equal(m.codec,bilingual(code)?'rans15':'gzip');
-    if(bilingual(code))assert.ok(m.archiveSize<=Math.floor(100135411/2));
+    const m=selectModel(catalog,code,true);
+    const shared=code==='ru'||code==='en';
+    assert.equal(m.engine==='gigaam',shared);
+    assert.equal(m.codec,shared?'rans15':'gzip');
+    if(shared)assert.ok(m.archiveSize<=Math.floor(100135411/2));
+    const small=selectModel(catalog,code,false);
+    assert.deepEqual(small,selectModel(lite,code,true));
+    assert.equal(small.engine,'tinyasr');
+    assert.equal(small.codec,'gzip');
+    if(!shared)assert.equal(small.url,m.url);
     assert.equal(m.archiveSha256.length,64);
     assert.ok(m.size>m.archiveSize);
   }
-  assert.equal(selectModel(catalog,'RU').url,selectModel(catalog,'en').url);
-  assert.deepEqual(selectModel(catalog,'uk').languages,['uk']);
+  assert.equal(selectModel(catalog,'RU',true).url,selectModel(catalog,'en',true).url);
+  assert.deepEqual(selectModel(catalog,'uk',true).languages,['uk']);
+  const tiny=selectModel(lite,'ru');
+  assert.equal(tiny.url,selectModel(lite,'EN').url);
+  assert.equal(tiny.url,selectModel(lite,'uk').url);
+  assert.equal(tiny.archiveSize,33400935);
+  assert.notEqual(tiny.url,selectModel(catalog,'ru',true).url);
   assert.throws(()=>selectModel(catalog,'bad'));
 });
 

@@ -5,7 +5,7 @@ pub mod audio;
 mod cpu;
 mod decoder;
 mod fbank;
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", feature = "giga"))]
 mod giga;
 #[cfg(feature = "gpu")]
 mod gpu;
@@ -127,6 +127,6 @@ impl Encoder {
 }
 
 #[cfg(target_arch = "wasm32")]
-mod web;
+pub mod web;
 
 pub mod media;

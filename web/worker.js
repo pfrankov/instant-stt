@@ -1,4 +1,4 @@
-import { source, stream, packets, features, readVoices } from './audio-worker.js';
+import { source, stream } from './audio-worker.js';
 import { InferenceTime } from './compute.js';
 import { fileWindowSeconds, gpuWindowLimit, workerCount } from './parallelism.js';
 import init, { Multilingual, AudioFile, Features, FeatureExtractor } from './runtime.js';
@@ -10,13 +10,8 @@ import { applyDictionary, keepCorrections } from './dictionary.js';
 import { boundaryClip, checkBoundaries } from './boundaries.js';
 import { alignWindows, keepSupportedNames, takePCM } from './refinement.js';
 import { createRanker, rankWindow, takeCandidates } from './rerank.js';
-import { localFile, readAhead } from './read-ahead.js';
+import { fail, excerptReader, listen } from './worker-host.js';
 import { audioChoices } from './choices.js';
-import { voiceModel, liveVoiceReader } from './voice-worker.js';
-import { bilingual } from './model-urls.js';
-import { Giga } from './giga/engine.js';
-import { transcribe as recognizeBilingual } from './giga/transcribe.js';
-import { reading as tokenReading } from './giga/output.js';
 
 let engine, decoder, segmenter, cpuModel, searchWidth, config, frequency;
 const helpers = [];
@@ -306,12 +301,6 @@ async function loadSpeech(model, { language, backend, cpuWorkers }, prepared) {
 let waitingForFile = true;
 async function warmup(data) {
   await init({ module_or_path: data.wasm });
-  if(bilingual(data.language)){
-    engine=await Giga.open(data.model,data.backend);
-    frequency=data.frequency;
-    self.postMessage({type:'warmed'});
-    return;
-  }
   await loadSpeech(data.model, data);
   frequency=data.frequency;
   if (data.batch && waitingForFile && engine.backend !== 'CPU')
@@ -361,23 +350,6 @@ function refinement(previous,language,spelling) {
 async function run(data) {
   const {port,size,backend,language,wasm,cpuWorkers,audioPorts,live,previews,beam,spelling,wordScores,useTable,acousticOnly,previous}=data;
   if (!engine) await init({ module_or_path: wasm });
-  if(bilingual(language)){
-    function ask(message) {
-      return new Promise(resolve=>{
-        port.onmessage=({data})=>resolve(data);
-        port.postMessage(message);
-      });
-    }
-    return recognizeBilingual(data,async()=>{
-      if(!engine){
-        const model=new Uint8Array(await ask({weights:true}));
-        self.postMessage({type:'loading'});
-        engine=await Giga.open(model,backend);
-      }
-      if(useTable && !frequency)frequency=await ask({ranking:true});
-      return {engine,frequency:useTable?frequency:null};
-    });
-  }
   const review=previous && refinement(previous,language,spelling);
   const audio = live ? null : audioPorts ? await stream(audioPorts,review?.collect) : await AudioFile.open(source(port, size), size, language, beam);
   try {
@@ -547,35 +519,11 @@ async function run(data) {
   }
 }
 
-function fail(error) {
-  self.postMessage({ type:'error', message:error.message || String(error) });
-}
-
 // Re-create one encoder window from the player's local audio. Starting
 // mid-window would change the acoustic context of short words. Only search
 // the nearby frames, even when the reader clicked late in a long file.
 async function alternatives({file,size,start,end,span,language}) {
-  // Demuxers jump between headers, seek points and nearby packets. Bound
-  // the total work even on unindexed media and avoid large speculative reads.
-  let remaining=20*1024*1024, reads=0;
-  const source=localFile(file,size);
-  const reader=readAhead(size,(a,b)=>{
-    remaining-=b-a;
-    if (remaining<0 || ++reads>320) throw Error('No nearby audio seek point');
-    return source.read(a,b);
-  },false,64*1024);
-  if(bilingual(language)){
-    const from=Math.max(0,span.start-3);
-    const to=Math.min(end,span.end+2);
-    const pcm=await AudioFile.open(reader,size,language).then(audio=>audio.pcm_excerpt(from,to)).finally(()=>file.close());
-    const parts=await engine.paths(pcm);
-    const segmenter=new Intl.Segmenter(locale(language),{granularity:'word'});
-    const readings=parts.map(({tokens,gap})=>({
-      ...tokenReading(tokens.map(t=>({...t,frame:t.frame+from*25})),engine.pieces,segmenter,from,to),gap
-    }));
-    self.postMessage({type:'alternatives',choices:audioChoices(span,readings,language)});
-    return;
-  }
+  const reader=excerptReader(file,size);
   const input=await AudioFile.open(reader,size).then(audio=>audio.excerpt(start,end)).finally(()=>file.close());
   const encoded=await engine.encode(input);
   // 17 frames on the left prime the predictor. 15 on the right include
@@ -592,19 +540,4 @@ async function alternatives({file,size,start,end,span,language}) {
   }
 }
 
-const tasks = new Map([
-  ['alternatives',alternatives],
-  ['warmup', warmup],
-  ['cpu-helper', assist], ['packets', packets], ['features', features],
-  ['voice-model', voiceModel], ['voice-reader', readVoices], ['live-voices', liveVoiceReader]
-]);
-self.onmessage = ({ data }) => {
-  if (data.type === 'activate') {
-    waitingForFile = false;
-    return;
-  }
-  if (typeof globalThis.WebAssembly?.Suspending !== 'function' || typeof WebAssembly.promising !== 'function') {
-    return fail(Error('Требуется браузер с поддержкой WebAssembly JSPI. Обновите браузер и повторите попытку.'));
-  }
-  (tasks.get(data.type) ?? run)(data).catch(fail);
-};
+listen({run,warmup,alternatives,assist,activate(){waitingForFile=false;}});

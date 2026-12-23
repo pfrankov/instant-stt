@@ -2,9 +2,19 @@ import catalog from './catalog.js';
 import { check, download, downloadSpeech, selectModel, unpack } from './weights.js';
 import {rankModelFor} from './rank-models.js';
 import {voiceModels} from './voice-models.js';
+import {speechProfile} from './acceleration.js';
 
-export const languages = Object.freeze(catalog.models.flatMap(m => m.languages));
-export const modelFor = language => selectModel(catalog, language);
+export {languages} from './catalog.js';
+export let profile = await speechProfile(navigator,Boolean(catalog.giga));
+// Adapter creation can succeed and the real worker can still lose the
+// device. Finish that take with its existing weights. Offer the light pack
+// for subsequent recordings until the next page load.
+export function noteBackend(model,backend) {
+  if (model.engine==='gigaam' && backend==='CPU') profile='cpu';
+}
+export const modelFor = (language,backend='auto') =>
+  selectModel(catalog,language,profile==='desktop' && backend!=='cpu');
+const speechPacks=catalog.giga ? [...catalog.models,catalog.giga] : catalog.models;
 export const cacheLimit = 4;
 let database;
 const sessions = new Map(); // Only when the browser refuses persistent storage.
@@ -62,7 +72,7 @@ async function update(key, operation, bytes, group) {
       // The previous bilingual archive has different weights. Retire its
       // slot in the same transaction that saves or removes the new one.
       const replaced = group==='recent' && operation!=='touch'
-        ? catalog.models.find(m=>m.archiveSha256===key)?.replaces : undefined;
+        ? speechPacks.find(m=>m.archiveSha256===key)?.replaces : undefined;
       if (replaced) weights.delete(replaced);
       const recent = (order.result ?? []).filter(id => id !== key && id !== replaced);
       if (operation === 'remove') weights.delete(key);
@@ -79,8 +89,8 @@ async function update(key, operation, bytes, group) {
   });
 }
 
-export async function modelState(language) {
-  const files=[modelFor(language),rankModelFor(language)].filter(Boolean);
+export async function modelState(language,backend) {
+  const files=[modelFor(language,backend),rankModelFor(language)].filter(Boolean);
   const states=await Promise.all(files.map(f=>cacheState(keyFor(f))));
   return states.includes('missing')?'missing':states.includes('session')?'session':'saved';
 }
@@ -97,11 +107,17 @@ export async function groupState(files) {
   return states.includes('session') ? 'session' : 'saved';
 }
 
-export async function forgetModel(language) {
-  const speech=modelFor(language);
+export async function forgetModel(language,backend) {
+  const key=keyFor(modelFor(language,backend));
+  // English and Russian share their word lists across both engines. Use
+  // the checkpoint's full language set, even if only Ukrainian selected it.
+  const codes=speechPacks.find(model=>keyFor(model)===key).languages;
+  const other=speechPacks.find(model=>keyFor(model)!==key && model.languages.some(code=>codes.includes(code)));
+  const keep=other && await cacheState(keyFor(other))!=='missing' ? other.languages : [];
+  const remove=codes.filter(code=>!keep.includes(code)).map(rankModelFor).filter(Boolean);
   await Promise.all([
-    forgetWeights(speech.archiveSha256,'recent'),
-    ...speech.languages.map(rankModelFor).filter(Boolean).map(f=>forgetWeights(f.sha256,f.name))
+    forgetWeights(key,'recent'),
+    ...remove.map(f=>forgetWeights(f.sha256,f.name))
   ]);
 }
 
@@ -109,8 +125,8 @@ export async function forgetWeights(key, group) {
   if (!sessions.delete(key)) await update(key, 'remove', undefined, group);
 }
 
-export function loadModel(language, options = {}) {
-  return loadWeights(modelFor(language), options);
+export function loadModel(model, options = {}) {
+  return loadWeights(model, options);
 }
 
 // A failed picker request may already be gone from transfers by the time
@@ -387,7 +403,7 @@ async function fetchAndSave(spec, signal, onProgress, priority, headStart, deliv
   }
   signal.throwIfAborted();
   if (group === 'recent') {
-    for (const item of catalog.models) sessions.delete(item.archiveSha256);
+    for (const item of speechPacks) sessions.delete(item.archiveSha256);
   }
   deliverVerified(raw);
   try {

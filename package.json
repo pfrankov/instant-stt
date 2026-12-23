@@ -9,10 +9,13 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
+    "build:lite": "node scripts/build.mjs --lite",
     "start": "node scripts/serve.mjs",
+    "start:lite": "node scripts/serve.mjs --lite",
     "test": "node --test tests/*.test.mjs",
     "test:browser": "node tests/browser.mjs",
-    "standalone": "npm run build && node scripts/standalone.mjs"
+    "standalone": "npm run build && node scripts/standalone.mjs",
+    "standalone:lite": "npm run build:lite && node scripts/standalone.mjs --lite"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

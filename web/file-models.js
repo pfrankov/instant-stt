@@ -6,14 +6,14 @@ import {rankModelFor} from './rank-models.js';
 
 // The displayed size is the complete transcription download. The picker
 // starts only speech and ranking. The reader requests search independently.
-function filesFor(code) {
-  return [modelFor(code), rankModelFor(code), ...voiceModels].filter(Boolean);
+function filesFor(code,backend) {
+  return [modelFor(code,backend), rankModelFor(code), ...voiceModels].filter(Boolean);
 }
 
 const size = file => file.archiveSize ?? file.size;
 
-export async function fileModelState(code) {
-  const files = filesFor(code);
+export async function fileModelState(code,backend) {
+  const files = filesFor(code,backend);
   const states = await Promise.all(files.map(f => cacheState(f.archiveSha256 ?? f.sha256)));
   const missing = files.filter((_,i)=>states[i] === 'missing');
   return {
@@ -26,8 +26,8 @@ export async function fileModelState(code) {
 
 // A file picker can be cancelled or return an unsupported file. A microphone
 // take has a known format, so its speaker models can start with the prompt.
-export async function preloadSpeech(code, signal, {missing, onSpeech, recording=false}) {
-  const speech = modelFor(code);
+export async function preloadSpeech(code, signal, {missing, onSpeech, recording=false, backend}) {
+  const speech = modelFor(code,backend);
   const rank = rankModelFor(code);
   const lead = !recording && (!missing || missing.has(speech.url)) ? speechLead(signal) : null;
   const weights = prepareWeight(speech, {signal, missing:missing?.has(speech.url), headStart:lead});
@@ -37,14 +37,14 @@ export async function preloadSpeech(code, signal, {missing, onSpeech, recording=
     weights.finally(lead?.release).then(onSpeech),
     rank && preloadRanking(rank, {signal, missing:missing?.has(rank.url)}),
     ...(recording ? voiceModels.map(file=>prepareWeight(file,{signal,missing:missing?.has(file.url)})) : []),
-    prepareRuntime(signal)
+    prepareRuntime(signal,speech)
   ]);
 }
 
 // Explicit offline preparation verifies every file, including a cache hit.
-export async function prepareFileModels(code, signal, {missing, onProgress}) {
+export async function prepareFileModels(code, signal, {missing, onProgress, backend}) {
   signal.throwIfAborted();
-  const files = filesFor(code);
+  const files = filesFor(code,backend);
   const sizes = files.map(file=>!missing || missing.has(file.url) ? size(file) : 0);
   const received = files.map(()=>0);
   const sum = values => values.reduce((n,v)=>n+v,0);
@@ -60,7 +60,7 @@ export async function prepareFileModels(code, signal, {missing, onProgress}) {
       onProgress(loaded < total ? {type:'download', loaded, total} : {type:'verifying'});
     })
   }));
-  loading.push(prepareRuntime(signal));
+  loading.push(prepareRuntime(signal,files[0]));
   const results = await Promise.allSettled(loading);
   signal.throwIfAborted();
   const runtime = results.pop();

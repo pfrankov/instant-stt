@@ -6,8 +6,8 @@ The modified sources are available at [pfrankov/instant-stt](https://github.com/
 
 ## GigaAM v4
 
-Russian and English use a four-bit E2E RNN-T adaptation of [GigaAM v4](https://huggingface.co/ai-sage/GigaAM-v4/tree/9fe3ebf50c9e0cce5eed60d546938632238b6a96).
-The original notice also accompanies the checkpoint and the standalone build.
+For Russian and English on supported desktop GPUs, the automatic build uses a four-bit E2E RNN-T adaptation of [GigaAM v4](https://huggingface.co/ai-sage/GigaAM-v4/tree/9fe3ebf50c9e0cce5eed60d546938632238b6a96).
+The original notice also accompanies the checkpoint and the automatic standalone build.
 
 The compact checkpoint uses the Russian and English training audio from
 [Google FLEURS](https://huggingface.co/datasets/google/fleurs/tree/70bb2e84b976b7e960aa89f1c648e09c59f894dd/data),
@@ -47,12 +47,14 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-## Additional languages
+## TinyASR multilingual speech models
 
 The Rust and WebAssembly engines use the Zipformer2 and Zapformer checkpoints
 from [dkaraush/tinyasr](https://github.com/dkaraush/tinyasr/tree/fe093cb214523821999dc66caca0a5ba0d87c07e).
 The [upstream license](https://github.com/dkaraush/tinyasr/blob/fe093cb214523821999dc66caca0a5ba0d87c07e/README.md#license)
-covers the code and model files under GPL-3.0-or-later.
+covers the code and model files under GPL-3.0-or-later. The automatic and
+Lite sites distribute an unchanged copy of `en-ru-uk.tzf.gz` under a
+content-addressed filename. The browser requests this file on demand.
 
 On 2026-12-16 we adapted the [filter bank](https://github.com/dkaraush/tinyasr/blob/fe093cb214523821999dc66caca0a5ba0d87c07e/src/fbank.rs)
 for four-frame SIMD processing. The checkpoint parser, language masking,

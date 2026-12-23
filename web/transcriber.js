@@ -8,9 +8,8 @@ import { isMovie, playbackWave } from './soundtrack.js';
 import { LiveAudio } from './live-audio.js';
 export { LiveAudio };
 import { analyzeVoices } from './diarization.js';
-import { cacheState, loadFiles, loadModel, loadRanking, modelFor, prepareWeight, ModelFileError } from './models.js';
+import { cacheState, loadFiles, loadModel, loadRanking, modelFor, prepareWeight, ModelFileError, profile, noteBackend } from './models.js';
 import {rankModelFor} from './rank-models.js';
-import {bilingual} from './model-urls.js';
 export {rankModelFor};
 import { voiceModels } from './voice-models.js';
 export { languages, modelFor, modelState, forgetModel } from './models.js';
@@ -23,7 +22,7 @@ function checkBeam(beam) {
 }
 
 export async function prepareModel(language, options = {}) {
-  const model = modelFor(language);
+  const model = modelFor(language,options.backend);
   const {beam=1}=options;
   checkBeam(beam);
   const ranking=rankModelFor(language);
@@ -33,7 +32,7 @@ export async function prepareModel(language, options = {}) {
     await Promise.all([
       prepareWeight(model, {signal, onProgress:options.onProgress, verifyCache:true}),
       ranking && prepareWeight(ranking,{signal,verifyCache:true}),
-      prepareRuntime(signal)
+      prepareRuntime(signal,model)
     ]);
     return model;
   } finally {
@@ -51,6 +50,7 @@ export class Transcriber {
   #voiceWorkers = [];
   #cpuWorkers;
   #backend;
+  #model;
   #language;
   #active;
   #review;
@@ -59,9 +59,9 @@ export class Transcriber {
     const { hardwareConcurrency: cores, deviceMemory: memory } = navigator;
     this.#cpuWorkers = workerLimit(cpuWorkers, cores, memory);
     if (!['auto', 'cpu', 'webgpu'].includes(backend)) throw new Error('Unknown backend');
-    modelFor(language); // reject unknown codes before any I/O
+    this.#model=modelFor(language,backend);
     this.#language = language;
-    this.#backend = backend;
+    this.#backend = backend==='auto' && profile==='cpu' ? 'cpu' : backend;
   }
 
   // A file picker or a drag can leave enough time to verify the saved
@@ -102,10 +102,10 @@ export class Transcriber {
     const cached={signal,cachedOnly:true};
     const useTable=!acousticOnly && Boolean(rankModelFor(this.#language));
     const [model,frequency]=this.#worker?[]:await Promise.all([
-      loadModel(this.#language,cached),useTable ? loadRanking(this.#language,cached) : undefined
+      loadModel(this.#model,cached),useTable ? loadRanking(this.#language,cached) : undefined
     ]);
     if (!this.#worker && (!model || (useTable && !frequency))) return false;
-    const runtime = await prepareRuntime(signal);
+    const runtime = await prepareRuntime(signal,this.#model);
     // A recording that arrived during the cache read takes priority.
     // It can start the speaker and batched decoder branches on its own.
     const idle = !this.#active;
@@ -207,6 +207,11 @@ export class Transcriber {
       wordScores=true;
     }
     if (speakerTurns!==undefined && !previousSegments) throw new TypeError('speakerTurns requires previousSegments');
+    if (!previousSegments && profile==='cpu' && this.#model.engine==='gigaam' && this.#backend==='auto') {
+      this.close();
+      this.#backend='cpu';
+      this.#model=modelFor(this.#language,this.#backend);
+    }
     const recheck=previousSegments?.length>1;
     const gaps=previousSegments ? speakerGaps(speakerTurns===undefined ? [] : speakerTurns) : undefined;
     const start = performance.now();
@@ -256,7 +261,7 @@ export class Transcriber {
       // when the request settles before the worker starts listening.
       let speechWeights, speakerWeights;
       if (live && !warming) {
-        if (!this.#worker) speechWeights = loadModel(this.#language, {signal:controller.signal, onProgress});
+        if (!this.#worker) speechWeights = loadModel(this.#model, {signal:controller.signal, onProgress});
         if (diarization && !this.#voiceWorkers.length)
           speakerWeights = loadFiles(voiceModels, controller.signal, onSpeakerProgress);
         if (useTable && !this.#tableLoaded) frequency();
@@ -265,7 +270,7 @@ export class Transcriber {
       const [runtime, movie] = await Promise.race([
         // An unsuccessful speculative start leaves no speech worker.
         // Validate the selected file and use the ordinary load in that case.
-        Promise.all([prepareRuntime(controller.signal), !live && isMovie(file), warming?.speech.catch(() => {})]),
+        Promise.all([prepareRuntime(controller.signal,this.#model), !live && isMovie(file), warming?.speech.catch(() => {})]),
         cancelled
       ]);
       controller.signal.throwIfAborted();
@@ -315,6 +320,7 @@ export class Transcriber {
               if (live || previousSegments) onWaveform?.({type:'waveform', start, end, total:data.total, levels:data.levels.slice()});
             }
             if (data.type === 'complete') {
+              noteBackend(this.#model,data.backend);
               if (live) onAudio?.(file.wave);
               // Progress describes the initial windows. Commit both sides of
               // each verified boundary together, only on a successful pass.
@@ -356,7 +362,7 @@ export class Transcriber {
               // The reader has accepted the file. Overlap both cold
               // requests, then hand off the table on the same serial port.
               if (useTable && !cachedOnly) frequency().catch(reject);
-              const bytes = await (!cachedOnly && speechWeights ? speechWeights : loadModel(this.#language, {
+              const bytes = await (!cachedOnly && speechWeights ? speechWeights : loadModel(this.#model, {
                 signal:controller.signal, cachedOnly, onProgress:cachedOnly ? undefined : onProgress
               }));
               block = bytes?.buffer;
@@ -381,6 +387,7 @@ export class Transcriber {
           thread.postMessage({type, wasm:runtime.wasm, size:file.size, ...ports, ...options}, Object.values(ports));
           return thread;
         };
+        const raw=this.#model.engine==='gigaam';
         if (live) {
           const speech = file.connect();
           inputPort = speech.port;
@@ -396,7 +403,7 @@ export class Transcriber {
             closeVoice = () => { close(); reader.terminate(); };
             reader.postMessage({type:'live-voices', live:port}, [port]);
           }
-        } else if (bilingual(this.#language) || recheck || movie || diarization || onWaveform || (this.#cpuWorkers > 1 && file.size >= 1024 * 1024)) {
+        } else if (raw || recheck || movie || diarization || onWaveform || (this.#cpuWorkers > 1 && file.size >= 1024 * 1024)) {
           const filePort = new MessageChannel();
           const control = new MessageChannel();
           const pcm = new MessageChannel();
@@ -404,9 +411,9 @@ export class Transcriber {
           serveFile(filePort.port1, file, movie ? undefined : (a,b)=>read(a,b,segments.length>0));
           preparation.push(() => filePort.port1.close());
           helper('packets', {file:filePort.port2,control:control.port2,output:pcm.port1},
-            {movie, language:this.#language, gaps:bilingual(this.#language)?undefined:gaps});
+            {movie, language:this.#language, gaps:raw?undefined:gaps});
           reader = helper('features', {input:pcm.port2,output:input.port1},
-            {playback:movie && Boolean(onAudio), diarization, beam, recheck, raw:bilingual(this.#language)});
+            {playback:movie && Boolean(onAudio), diarization, beam, recheck, raw});
           audioPorts = {control:control.port1, input:input.port2, waveform:Boolean(onWaveform && !previousSegments)};
           transfers.push(control.port1, input.port2);
         }
@@ -415,7 +422,7 @@ export class Transcriber {
           voices = analyzeVoices(runtime, reader, {
             backend:this.#backend, limit:Math.max(1, Math.floor(this.#cpuWorkers / 3)),
             signal:controller.signal, onProgress:onSpeakerProgress, pool:this.#voiceWorkers,
-            priming:warming?.voice, speakerWeights, speech:modelFor(this.#language),
+            priming:warming?.voice, speakerWeights, speech:this.#model,
             source:live ? undefined : {file, movie, language:this.#language}
           }, start).finally(closeVoice).then(diarization => ({diarization}), speakerError => ({speakerError}));
         }

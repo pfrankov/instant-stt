@@ -1,12 +1,16 @@
 import {modelAsset} from './model-urls.js';
+import {bytes} from './resource.js';
 // Shared with the integration tests. No inference
 // code or user input determines a URL. Only the pinned catalog can do that.
-export function selectModel(catalog, language) {
+export function selectModel(catalog, language, accelerated) {
   const code = language.toLowerCase();
-  const spec = catalog.models.find(m => m.languages.some(tag => tag.toLowerCase() === code));
+  const large = accelerated && catalog.giga;
+  const spec = large && large.languages.includes(code) ? large :
+    catalog.models.find(m => m.languages.some(tag => tag.toLowerCase() === code));
   if (!spec) throw new Error('Unknown speech language');
   const url = spec.asset ? modelAsset(spec.asset) : `https://raw.githubusercontent.com/dkaraush/tinyasr/${catalog.revision}/models/${spec.name}.gz`;
-  return { ...spec, url };
+  const languages = large && spec!==large ? spec.languages.filter(l=>!large.languages.includes(l)) : spec.languages;
+  return { ...spec, languages, url };
 }
 
 export async function check(data, size, sha) {
@@ -92,7 +96,7 @@ export async function downloadSpeech(spec, signal, progress) {
 // A single worker verifies the stream structure and unpacks every tensor.
 // The outer SHA-256 is checked before this worker receives any bytes.
 async function expandPanels(spec,content,signal) {
-  const {default:code}=await import('./giga-decompress.js');
+  const code=await bytes('giga/unpack.js',signal);
   signal?.throwIfAborted();
   const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
   let worker,abort;

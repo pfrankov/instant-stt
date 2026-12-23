@@ -1,5 +1,6 @@
 /target/
 /node_modules/
 /dist/
+/dist-lite/
 /.cache/
 .DS_Store
