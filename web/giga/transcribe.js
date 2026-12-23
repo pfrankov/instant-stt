@@ -1,7 +1,7 @@
 import {InferenceTime} from '../compute.js';
 import {stream} from '../audio-worker.js';
 import {microphoneInput} from './microphone.js';
-import {acousticWindows} from './windows.js';
+import {acousticWindows,recognizeWindows} from './windows.js';
 import {outputFor,paragraphs} from './output.js';
 
 export async function transcribe(data,open){
@@ -36,19 +36,8 @@ export async function transcribe(data,open){
     const source=live?microphoneInput(data,engine,format,time,cuts,()=>duration):audio;
     const accept=live?()=>{}:cuts.accept;
     const review=data.beam>1;
-    let size=1,rows=[],index=0;
-    for await(const row of acousticWindows(source,first,accept,{review,context:review?30:50})){
-      rows.push(row);
-      if(!row.final && rows.length<size)continue;
-      // The preview window is followed by groups of four. A microphone
-      // receives them one at a time and saves the same recurrent state.
-      const mode=live?(index===0||index%4===1?2:1):0;
-      const result=await engine.recognize(rows,time,data.beam,mode);
-      cuts.append(result,row.end,row.final);
-      rows=[];
-      index++;
-      size=live||engine.backend==='CPU'?1:size===1?4:Math.min(size*4,review?16:32);
-    }
+    const windows=acousticWindows(source,first,accept,{review,context:review?30:50});
+    await recognizeWindows(windows,engine,time,data.beam,live,cuts);
     if(!duration)throw Error('Empty recording');
     self.postMessage({type:'complete',duration,computeMs:time.ms,
       elapsedMs:performance.now()-started,...settings()});

@@ -2,7 +2,7 @@
 import {readPack} from './checkpoint.js';
 import {GigaGPU} from './gpu.js';
 import {GpuPredictor} from './rnnt.js';
-import {singleWindow} from './windows.js';
+import {singleWindow,hasSignal} from './windows.js';
 import {createEncoder,createDecoder,unpackLabels,unpackPaths} from './cpu.js';
 import {lexicon} from './lexicon.js';
 import ops from './ops.wgsl';
@@ -131,7 +131,7 @@ export class Giga {
   }
 
   async single(pcm,time){
-    if(pcm.length<320 || !pcm.some(x=>x!==0))return [];
+    if(pcm.length<320 || !hasSignal(pcm))return [];
     const result=await this.recognize([singleWindow(pcm)],time,1,3);
     return result[0];
   }

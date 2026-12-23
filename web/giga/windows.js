@@ -55,3 +55,38 @@ export async function* acousticWindows(audio,first,accept,{context=50,review=fal
     left=end;
   }
 }
+
+// Only digital silence is empty. Do not apply a volume threshold to speech.
+export function hasSignal(pcm,from=0,until=pcm.length){
+  for(let i=from,end=Math.min(until,pcm.length);i<end;i++)if(pcm[i]!==0)return true;
+  return false;
+}
+
+// A skipped window advances the media clock. Restart the predictor at zero
+// on the next voiced window to prevent an old GPU prefix from being reused.
+export async function recognizeWindows(input,engine,time,beam,live,cuts){
+  let size=1,rows=[],index=0,origin=0;
+  async function flush(){
+    const last=rows.at(-1);
+    const mode=live?(index===0||index%4===1?2:1):0;
+    const result=await engine.recognize(rows,time,beam,mode);
+    if(origin)for(const group of result)for(const token of group)token.frame+=origin;
+    cuts.append(result,last.end+origin,last.final);
+    rows=[];
+    index++;
+    size=live||engine.backend==='CPU'?1:size===1?4:Math.min(size*4,beam>1?16:32);
+  }
+  for await(const row of input){
+    // Neighbouring speech may be present in the acoustic context only.
+    if(!hasSignal(row.pcm,row.left*step,row.final?row.pcm.length:row.right*step)){
+      if(rows.length)await flush();
+      cuts.append([],row.end,row.final);
+      origin=row.end;
+      size=1;
+      index=0;
+      continue;
+    }
+    rows.push(origin?{...row,start:row.start-origin,end:row.end-origin}:row);
+    if(row.final||rows.length>=size)await flush();
+  }
+}

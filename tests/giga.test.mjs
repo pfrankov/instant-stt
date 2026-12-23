@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {speechCatalog} from '../scripts/model.mjs';
-import {acousticWindows,framesFor} from '../web/giga/windows.js';
+import {acousticWindows,framesFor,hasSignal,recognizeWindows} from '../web/giga/windows.js';
 import {paragraphs,reading} from '../web/giga/output.js';
 import {lexicon} from '../web/giga/lexicon.js';
 import {importPreferences} from '../web/profile.js';
@@ -118,4 +118,32 @@ test('the legacy site remains independent after importing user preferences',()=>
   importPreferences(storage,root);
   assert.equal(storage['instant-stt.dictionary'],undefined);
   for(const [key,value] of Object.entries(old))assert.equal(storage[key],value);
+});
+
+test('zero windows skip inference but quiet speech keeps its absolute frame numbers',async()=>{
+  assert.equal(hasSignal(new Float32Array([0,-0,0])),false);
+  assert.equal(hasSignal(new Float32Array([0,1e-10,0])),true);
+  function row(i,signal,final=false){
+    const pcm=new Float32Array(1920);
+    pcm[0]=1; // speech in the left context
+    if(!final)pcm[1280]=1; // and in the right context
+    if(signal)pcm[700]=1e-10;
+    return {start:i,end:i+1,left:1,right:2,final,pcm};
+  }
+  const input=[row(0,false),row(1,true),row(2,true),row(3,false),row(4,true),row(5,false,true)];
+  for(const live of [false,true])for(const beam of [1,5]){
+    const seen=[],calls=[];
+    const engine={backend:'WebGPU',async recognize(items,_time,_beam,mode){
+      calls.push([items[0].start,mode]);
+      return items.map(w=>[{frame:w.start}]);
+    }};
+    const cuts={append(groups,end,final){
+      seen.push({frames:groups.flat().map(t=>t.frame),end,final});
+    }};
+    await recognizeWindows(input,engine,{},beam,live,cuts);
+    assert.deepEqual(seen.flatMap(x=>x.frames),[1,2,4]);
+    assert.deepEqual(calls.map(t=>t[0]),[0,1,0]);
+    assert.equal(calls.at(-1)[1],live?2:0);
+    assert.deepEqual(seen.at(-1),{frames:[],end:6,final:true});
+  }
 });
