@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {chromium,devices} from 'playwright';
 import {serve} from '../scripts/serve.mjs';
+import {waitForResult} from './browser-helpers.mjs';
 
 async function seedOldModel(page){
   return page.evaluate(async()=>{
@@ -38,6 +39,15 @@ try {
   for(const mode of ['phone','weak','desktop']){
     const large=mode==='desktop';
     const page=await browser.newPage({...(mode==='phone'?devices['Pixel 7']:{}),locale:'en-US'});
+    if(mode==='phone'){
+      await page.clock.install();
+      // Simulate a busy connection that queues the first response. The
+      // original request must survive without a second transfer.
+      await page.route('**/models/embedding-*.onnx',async route=>{
+        await page.clock.fastForward(8500);
+        await route.continue();
+      },{times:1});
+    }
     const requests=[],errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     page.on('request',r=>{
@@ -68,7 +78,10 @@ try {
     const migration=large ? await seedOldModel(page) : undefined;
     assert.deepEqual(requests,[]);
     await el('prepare').click();
-    await status.filter({hasText:'Models saved in this browser'}).waitFor({timeout:60000});
+    await page.waitForFunction(()=>document.getElementById('prepare').hidden ||
+      !document.getElementById('problem').hidden,null,{timeout:60000});
+    assert.ok(await el('problem').isHidden(),await el('problem').innerText());
+    assert.match(await status.innerText(),/Models saved in this browser/);
     const weights=requests.filter(path=>/\/(gigaam-v4|en-ru-uk)-/.test(path));
     assert.equal(weights.length,1);
     assert.ok(weights[0].startsWith('/instant-stt/models/'+(large?'gigaam-v4':'en-ru-uk')+'-'));
@@ -118,6 +131,34 @@ try {
     }
     assert.deepEqual(errors,[]);
     console.log(mode,weights[0],'cached and reused');
+    await page.close();
+  }
+  // Users can supply a file before the adapter promise settles. Neither
+  // the picker nor a drop may discard it or start the wrong download.
+  for(const action of ['pick','drop']){
+    const page=await browser.newPage({locale:'ru-RU'});
+    const weights=[];
+    page.on('request',r=>{
+      if(/\/models\/(gigaam-v4|en-ru-uk)-/.test(r.url()))weights.push(r.url());
+    });
+    await page.addInitScript(()=>{
+      Object.defineProperty(navigator,'deviceMemory',{value:8});
+      Object.defineProperty(navigator,'gpu',{value:{requestAdapter:()=>new Promise(resolve=>{
+        window.finishProbe=()=>resolve(null);
+      })}});
+    });
+    await page.goto(site.url,{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(()=>window.finishProbe!==undefined);
+    if(action==='pick'){
+      const [picker]=await Promise.all([page.waitForEvent('filechooser'),page.locator('#browse').click()]);
+      await picker.setFiles('tests/fixtures/ru.wav');
+    } else await page.locator('#title').drop({files:'tests/fixtures/ru.wav'});
+    assert.deepEqual(weights,[]);
+    await page.evaluate(()=>finishProbe());
+    await waitForResult(page,{timeout:60000});
+    assert.match(await page.locator('#text').innerText(),/полчаса/i);
+    assert.equal(weights.length,1);
+    assert.match(weights[0],/\/models\/en-ru-uk-/);
     await page.close();
   }
 }finally{await browser?.close();site.server.close();}

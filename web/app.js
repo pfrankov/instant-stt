@@ -281,7 +281,6 @@ $('forget').onclick = async () => {
     $('forget').disabled = false;
   }
 };
-finishStartup();
 refreshModel();
 
 function showEngine({ backend, fallback, cpuWorkers }) {
@@ -789,7 +788,9 @@ window.addEventListener('drop', event => {
   if (!event.dataTransfer?.types.includes('Files')) return;
   event.preventDefault();
   if (preparing || microphone) return;
-  const {files} = event.dataTransfer;
+  openDrop(event.dataTransfer.files);
+}, true);
+function openDrop(files) {
   if (files.length === 1) {
     if (files[0].size && !preloading) preload('drag');
     transcribe(files[0]);
@@ -798,7 +799,7 @@ window.addEventListener('drop', event => {
     alert.textContent = strings.dropOne;
     alert.hidden = false;
   }
-}, true);
+}
 $('stop').onclick = $('skipVoices').onclick = event => {
   // A pointer click can blur the button in WebKit. Keep the action
   // focused so the completion handler can transfer focus to its successor.
@@ -879,3 +880,5 @@ $('save').onclick = () => {
   const blob = new Blob([text, '\n'], { type: 'text/plain;charset=utf-8' });
   download(blob,filename($('filename').title, !complete, ui));
 };
+
+finishStartup(openDrop);

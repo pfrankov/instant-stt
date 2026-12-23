@@ -258,7 +258,7 @@ async function loadWeights(spec, options) {
 // A picker, a replacement drop and a worker may all need the same file.
 // Share the fetch, verification and cache write. Each consumer can leave
 // independently, and a late subscriber sees the current byte count.
-function acquire(spec, {signal, onProgress, saveOnly, headStart}) {
+function acquire(spec, {signal, onProgress, saveOnly, verifyCache, headStart}) {
   const key = keyFor(spec);
   let job = transfers.get(key);
   const first = !job;
@@ -266,6 +266,8 @@ function acquire(spec, {signal, onProgress, saveOnly, headStart}) {
     job = { controller:new AbortController(), clients:new Set(), readers:0, headStart };
     transfers.set(key, job);
   }
+  // Download now may join a request started by a file gesture.
+  if (saveOnly && verifyCache) job.explicitSave=true;
   return new Promise((resolve, reject) => {
     function leave() {
       if (!job.clients.delete(client)) return;
@@ -311,22 +313,24 @@ function acquire(spec, {signal, onProgress, saveOnly, headStart}) {
       }
     }
     const priority = spec.name.startsWith('rank-') ? 'high' : saveOnly && spec.name.startsWith('search-') ? 'low' : 'auto';
-    fetchAndSave(spec, job.controller.signal, data => {
+    fetchAndSave(spec, job, data => {
       job.latest = data;
       for (const item of job.clients) item.progress(data);
-    }, priority, headStart, deliverVerified).then(raw => finish(raw), error => finish(null, error));
+    }, priority, deliverVerified).then(raw => finish(raw), error => finish(null, error));
   });
 }
 
 // A stalled optional host must not hold speech behind the main download
 // timeout. A progressing transfer can still use the full network budget.
-async function downloadAuxiliary(spec, signal, progress, priority, headStart) {
-  const idle = spec.name.startsWith('rank-') ? 3000 : voiceModels.includes(spec) ? 7500 : 15000;
+async function downloadAuxiliary(spec, job, progress, priority, headStart) {
+  const {signal}=job.controller;
+  const speaker=voiceModels.includes(spec);
+  const idle = spec.name.startsWith('rank-') ? 3000 : speaker ? 7500 : 15000;
   const stalled = new AbortController();
   const lead = headStart?.start();
   // A speaker reader may deliberately yield to speech for up to 12 s.
   // Start its idle clock only when it is free to read at full speed.
-  let last, timer, done=false;
+  let last, timer, done=false, started=false;
   function watch() {
     if (done) return;
     last=performance.now();
@@ -335,12 +339,17 @@ async function downloadAuxiliary(spec, signal, progress, priority, headStart) {
   if (lead) lead.then(watch);
   else watch();
   function checkProgress() {
-    const remaining = last + idle - performance.now();
+    // The browser can queue these files behind a large speech transfer.
+    // Keep active speech responsive, but allow a user-requested save up
+    // to 30 seconds of inactivity. The overall request limit still applies.
+    const budget=job.explicitSave ? 30000 : speaker && !started ? 15000 : idle;
+    const remaining = last + budget - performance.now();
     if (remaining > 0) timer = setTimeout(checkProgress, remaining);
     else stalled.abort(new DOMException('Model transfer stalled', 'TimeoutError'));
   }
   try {
     return await download(spec, AbortSignal.any([signal, stalled.signal]), (n, total) => {
+      started=true;
       last = performance.now();
       progress(n, total);
     }, priority, lead);
@@ -353,7 +362,8 @@ async function downloadAuxiliary(spec, signal, progress, priority, headStart) {
   }
 }
 
-async function fetchAndSave(spec, signal, onProgress, priority, headStart, deliverVerified) {
+async function fetchAndSave(spec, job, onProgress, priority, deliverVerified) {
+  const {signal}=job.controller;
   const key = keyFor(spec), group = groupFor(spec);
   // Report the start of an actual request even if its first byte is slow.
   let percent = 0;
@@ -361,7 +371,7 @@ async function fetchAndSave(spec, signal, onProgress, priority, headStart, deliv
   function progress(loaded, total) {
     // A slow link may need seconds for one percent. The scheduler needs
     // the actual chunk cadence even when the UI percentage is unchanged.
-    if (spec.archiveSha256) headStart?.progress(loaded, total);
+    if (spec.archiveSha256) job.headStart?.progress(loaded, total);
     const now = Math.floor(100 * loaded / total);
     if (now > percent) {
       onProgress({ type: 'download', loaded, total });
@@ -371,14 +381,14 @@ async function fetchAndSave(spec, signal, onProgress, priority, headStart, deliv
   async function readVerified(lead) {
     const bytes = spec.archiveSha256
       ? await downloadSpeech(spec, signal, progress)
-      : await downloadAuxiliary(spec, signal, progress, priority, lead);
+      : await downloadAuxiliary(spec, job, progress, priority, lead);
     signal.throwIfAborted();
     onProgress({ type:'verifying', cached:false });
     return spec.archiveSha256 ? bytes : verified(spec, bytes);
   }
   let raw;
   try {
-    raw=await readVerified(headStart);
+    raw=await readVerified(job.headStart);
   } catch (error) {
     signal.throwIfAborted();
     // One retry per shared speaker job, including truncated or corrupt

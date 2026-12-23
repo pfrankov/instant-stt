@@ -41,9 +41,30 @@ export function showExample(code) {
 showExample(ui);
 $('modelStatus').textContent=strings.selectingModel;
 $('prepare').hidden=false;
-const controls=['browse','record','example','language','backend','prepare','openDictionary'];
+const controls=['record','example','language','backend','prepare','openDictionary'];
 for (const id of controls) $(id).disabled=true;
 
-export function finishStartup(){
+// The native file picker needs the original click. If a file arrives while
+// the GPU is being checked, retain only its handle until the engine is known.
+$('browse').onclick=()=>$('audio').click();
+let pending;
+function earlyDrop(event){
+  if(!event.dataTransfer?.types.includes('Files'))return;
+  event.preventDefault();
+  if(event.type==='drop'){
+    $('audio').value='';
+    const files=event.dataTransfer.files;
+    pending=files.length===1?[files[0]]:[];
+  }
+}
+window.addEventListener('dragover',earlyDrop,true);
+window.addEventListener('drop',earlyDrop,true);
+
+export function finishStartup(openDrop){
+  window.removeEventListener('dragover',earlyDrop,true);
+  window.removeEventListener('drop',earlyDrop,true);
   for (const id of controls) $(id).disabled=false;
+  if($('audio').files.length)$('audio').onchange();
+  else if(pending)openDrop(pending);
+  pending=undefined;
 }
