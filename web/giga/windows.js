@@ -72,9 +72,15 @@ export async function recognizeWindows(input,engine,time,beam,live,cuts){
     const result=await engine.recognize(rows,time,beam,mode);
     if(origin)for(const group of result)for(const token of group)token.frame+=origin;
     cuts.append(result,last.end+origin,last.final);
+    const count=rows.length;
     rows=[];
     index++;
-    size=live||engine.backend==='CPU'?1:size===1?4:Math.min(size*4,beam>1?16:32);
+    if(live||engine.backend==='CPU')size=1;
+    // The first five windows form the same history. Even after two windows
+    // all 1,000 frames fit in the predictor's 1,024-frame replay prefix.
+    else if(index===1)size=5-count;
+    else if(index===2||beam>1)size=16;
+    else size=engine.predictor.capacity;
   }
   for await(const row of input){
     // Neighbouring speech may be present in the acoustic context only.
@@ -86,6 +92,10 @@ export async function recognizeWindows(input,engine,time,beam,live,cuts){
       index=0;
       continue;
     }
+    // Only wait for a second window if the first paragraph may need it.
+    // A live microphone must always advance one window at a time.
+    if(!live && beam===1 && !index && !rows.length &&
+       engine.gpu?.shape.lookahead && cuts.needsLookahead(row.end/25))size=2;
     rows.push(origin?{...row,start:row.start-origin,end:row.end-origin}:row);
     if(row.final||rows.length>=size)await flush();
   }

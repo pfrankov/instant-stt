@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {speechCatalog} from '../scripts/model.mjs';
 import {acousticWindows,framesFor,hasSignal,recognizeWindows} from '../web/giga/windows.js';
+import {executionShape} from '../web/giga/gpu.js';
 import {paragraphs,reading} from '../web/giga/output.js';
 import {lexicon} from '../web/giga/lexicon.js';
 import {importPreferences} from '../web/profile.js';
@@ -86,6 +87,19 @@ test('a BPE word crossing a cut stays intact and has a real timestamp and margin
   assert.equal(words[1].words[0].start,1.28);
 });
 
+test('progress belongs to the last ready paragraph, even with a pending word at the cut',()=>{
+  const events=[];
+  const cuts=paragraphs(['','▁one','▁two','▁three'],null,(_,start,end,levels,processed,batchEnd)=>{
+    events.push([start,end,processed,batchEnd]);
+  });
+  for(let i=0;i<3;i++)cuts.accept({pcm:new Float32Array(16000)},i*16000);
+  cuts.append([[{id:1,frame:0},{id:2,frame:26},{id:3,frame:52}]],80,false);
+  assert.deepEqual(events,[[0,1,3.2,false],[1,2,3.2,true]]);
+  cuts.accept({pcm:new Float32Array(16000)},48000);
+  cuts.append([],100,true);
+  assert.deepEqual(events.slice(2),[[2,3,4,false],[3,4,4,true]]);
+});
+
 test('spelling hints can match alternative subword splits, and clear with the next file',()=>{
   const pieces=['','▁','▁Па','вел','П','а','▁Павел','▁Александр','▁па'];
   const table=lexicon('Павел',pieces,'ru');
@@ -120,6 +134,49 @@ test('the legacy site remains independent after importing user preferences',()=>
   importPreferences(storage,root);
   assert.equal(storage['instant-stt.dictionary'],undefined);
   for(const [key,value] of Object.entries(old))assert.equal(storage[key],value);
+});
+
+test('the wide GPU plan requires FP16, shared memory and all 320 predictor lanes',()=>{
+  const limits={maxComputeWorkgroupStorageSize:16384,maxComputeWorkgroupSizeX:320,
+    maxComputeInvocationsPerWorkgroup:320};
+  const plan=(change={},half=true,vendor='apple')=>
+    executionShape({info:{vendor},limits:{...limits,...change}},half);
+  const small={batch:2,tile:32,lanes:256,windows:32,lookahead:false};
+  assert.deepEqual(plan(),{batch:4,tile:64,lanes:320,windows:64,lookahead:true});
+  for(const [key,value] of Object.entries(limits))
+    assert.deepEqual(plan({[key]:value-1}),small);
+  assert.deepEqual(plan({},false),small);
+  assert.deepEqual(plan({},true,'nvidia'),small);
+});
+
+test('a late first cut gets its suffix early without shifting any decoder restart',async()=>{
+  const input=Array.from({length:180},(_,i)=>({
+    start:500*i,end:500*(i+1),left:0,right:500,pcm:Float32Array.of(1),final:i===179
+  }));
+  async function schedule(seconds,wide=true,live=false,beam=1){
+    const batches=[],history=[];
+    const engine={backend:'WebGPU',gpu:{shape:{lookahead:wide}},predictor:{capacity:wide?64:32},
+      async recognize(rows){
+        batches.push(rows.length);
+        for(let i=0;i<rows.length;i++)
+          history.push(Math.max(0,rows[i-i%4].start-1024));
+        return rows.map(()=>[]);
+      }};
+    const cuts=paragraphs([],null,()=>{});
+    cuts.accept({pcm:new Float32Array(16000*seconds),levels:[]},0);
+    await recognizeWindows(input,engine,{},beam,live,cuts);
+    return {batches,history};
+  }
+  const standard=await schedule(19.78,false);
+  const early=await schedule(19.5);
+  const late=await schedule(19.78);
+  assert.deepEqual(standard.batches,[1,4,16,32,32,32,32,31]);
+  assert.deepEqual(early.batches,[1,4,16,64,64,31]);
+  assert.deepEqual(late.batches,[2,3,16,64,64,31]);
+  assert.deepEqual(early.history,standard.history);
+  assert.deepEqual(late.history,standard.history);
+  assert.ok((await schedule(19.78,true,true)).batches.every(n=>n===1));
+  assert.deepEqual((await schedule(19.78,true,false,5)).batches,(await schedule(19.78,false,false,5)).batches);
 });
 
 test('zero windows skip inference but quiet speech keeps its absolute frame numbers',async()=>{

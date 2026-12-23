@@ -29,7 +29,7 @@ export class GpuPredictor {
     if(!Number.isInteger(capacity)||capacity<1||capacity>128)throw Error('Invalid predictor group size');
     this.capacity=capacity;
     const pre=this.gpu.half?'enable f16;\nalias V=vec4h;\n':'alias V=vec4f;\n';
-    const module=d.createShaderModule({code:pre+code,label:'GigaAM RNN-T'});
+    const module=d.createShaderModule({code:pre+'const LANES='+this.gpu.shape.lanes+'u;\n'+code,label:'GigaAM RNN-T'});
     const errors=(await module.getCompilationInfo()).messages.filter(x=>x.type==='error');
     if(errors.length)throw Error(errors.map(e=>e.lineNum+':'+e.linePos+' '+e.message).join('\n'));
     d.pushErrorScope('validation');

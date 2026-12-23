@@ -61,6 +61,8 @@ export function outputFor(pieces,{language,spelling,acousticOnly,previous,wordSc
 // retain the pending suffix until the following word is known.
 export function paragraphs(pieces,previous,publish){
   let cuts=[],tokens=[],length=0,i=0;
+  // A cut near the end of an acoustic window can still be inside a word.
+  const needsLookahead = processed => cuts.length > 0 && processed - cuts[0].end < .5;
   function accept({pcm,levels},at){
     if(at!==length)throw Error('Non-contiguous PCM');
     length+=pcm.length;
@@ -76,6 +78,7 @@ export function paragraphs(pieces,previous,publish){
   function append(batch,through,final){
     for(const group of batch)for(const token of group)tokens.push(token);
     const processed=final ? length/16000 : through/25;
+    const ready=[];
     let n=0;
     while(cuts.length && cuts[0].end<=processed+1e-8){
       const {start,end,levels}=cuts[0];
@@ -84,15 +87,19 @@ export function paragraphs(pieces,previous,publish){
       else{
         while(j<tokens.length && (tokens[j].frame<end*25 ||
             !pieces[tokens[j].id].startsWith('▁')))j++;
-        if(!final && j===tokens.length && processed-end<.5)break;
+        if(!final && j===tokens.length && needsLookahead(processed))break;
       }
       cuts.shift();
-      publish(tokens.slice(n,j),start,end,levels,processed);
+      ready.push({pieces:tokens.slice(n,j),start,end,levels});
       n=j;
     }
     if(n)tokens=tokens.slice(n);
+    // Paragraph and model boundaries rarely coincide. Report progress once
+    // the last complete paragraph for this batch has also been formatted.
+    for(const row of ready)
+      publish(row.pieces,row.start,row.end,row.levels,processed,row===ready.at(-1));
     if(final && (cuts.length || tokens.length || previous &&
        (i!==previous.length||sample(previous.at(-1).end)!==length)))throw Error('Different audio timeline');
   }
-  return {accept,append,get samples(){return length;}};
+  return {accept,append,needsLookahead,get samples(){return length;}};
 }

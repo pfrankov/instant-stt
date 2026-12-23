@@ -387,17 +387,18 @@ function handleProgress(data, voiceProgress, pass) {
     append(data);
     pass.words += data.words.length;
   }
-  if (data.type==='segment' && data.end < data.processedSeconds) return;
+  if (data.type==='segment' && !data.batchEnd && data.end < data.processedSeconds) return;
+  const through = data.batchEnd ? data.processedSeconds : data.end;
   if (data.refinementProgress!=null) progress.value=data.refinementProgress;
-  else if (data.total > 0) progress.value = Math.min(1, data.end / data.total);
+  else if (data.total > 0) progress.value = Math.min(1, through / data.total);
   if (pass.lastComputeMs != null && data.computeMs - pass.lastComputeMs < 100) return;
   pass.lastComputeMs = data.computeMs;
   showRate(data.processedSeconds, data.computeMs);
   if (pass.words) $('statistics').textContent = statistics(pass.words);
-  const done = data.total > 0 || data.refinementProgress!=null ? strings.percent(progress.value) : clock(data.end);
+  const done = data.total > 0 || data.refinementProgress!=null ? strings.percent(progress.value) : clock(through);
   setStatus(pass.phase, ' · ' + done);
   if (data.type==='segment')
-    $('windowTime').textContent = data.total > 0 ? clock(data.end) + ' / ' + clock(data.total) : '';
+    $('windowTime').textContent = data.total > 0 ? clock(through) + ' / ' + clock(data.total) : '';
 }
 
 function statistics(wordCount) {

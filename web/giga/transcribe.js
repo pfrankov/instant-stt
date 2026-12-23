@@ -23,13 +23,13 @@ export async function transcribe(data,open){
     const started=performance.now();
     const time=new InferenceTime();
     let duration=0;
-    function publish(tokens,start,end,levels,processedSeconds) {
+    function publish(tokens,start,end,levels,processedSeconds,batchEnd) {
       const now=performance.now();
       const part=format(tokens,start,end);
       time.add(now,performance.now());
       time.retireBefore(now);
       duration=end;
-      self.postMessage({type:'segment',...part,total,...settings(),levels,processedSeconds,computeMs:time.ms,
+      self.postMessage({type:'segment',...part,total,...settings(),levels,processedSeconds,batchEnd,computeMs:time.ms,
         refinementProgress:previous?end/previous.at(-1).end:undefined},[levels.buffer]);
     }
     const cuts=paragraphs(engine.pieces,previous,publish);

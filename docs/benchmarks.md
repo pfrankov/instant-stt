@@ -39,6 +39,8 @@ The INT4 row uses the [bilingual checkpoint](../models/README.md) with the nativ
 
 ## Browser checks
 
+Run `npm run build` and then `EVIDENCE=.cache/timings node tests/browser.mjs --benchmark` on an idle machine. For each book the test warms the model once, then runs three first passes with speaker detection. It checks WER against each exported TXT and prints the median model time, time to first text and time to the displayed score. The last two measure DOM updates from the sample click. Use `--public` to measure the deployed site. Keep Chrome, the computer and its power mode the same when comparing builds.
+
 Build the site, then run `EVIDENCE=.cache/results node tests/browser.mjs`. Add `--public` to check Pages. The check opens each real example, saves its timestamped text, runs **Improve**, scores the revised text and restores the original. The displayed rate is audio duration divided by active speech processing time. It excludes downloading weights, media decoding, speaker clustering and export.
 
 WER is word edit distance divided by reference word count. The [scorer](../web/wer.js) applies NFKC normalization, lowercases the text, treats `ё` as `е` and compares runs of letters and numbers. Russian has 7,603 reference words and English has 9,315. The benchmark test checks both references, hashes and medians. [Audio and reference provenance](../NOTICE.md#one-hour-recordings).

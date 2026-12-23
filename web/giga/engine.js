@@ -22,7 +22,7 @@ export class Giga {
       try{
         engine.gpu=await GigaGPU.create(pack,{ops,mm,repack});
         engine.predictor=new GpuPredictor(engine.gpu);
-        await engine.predictor.init(pack,rnnt,32);
+        await engine.predictor.init(pack,rnnt,engine.gpu.shape.windows);
         engine.backend='WebGPU';
         return engine;
       }catch(error){
@@ -109,7 +109,7 @@ export class Giga {
     }
   }
 
-  // Submit pairs while the codec runs in the audio worker. Only the actual
+  // Submit batches while the codec runs in the audio worker. Only the actual
   // overlapping compute intervals count towards the displayed speed.
   async greedy(rows,time,mode) {
     const gpu=this.gpu;

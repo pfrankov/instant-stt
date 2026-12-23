@@ -57,6 +57,7 @@ var<workgroup> bestScore:array<f32,256>;
 var<workgroup> bestLabel:array<u32,256>;
 var<workgroup> otherScore:array<f32,256>;
 var<workgroup> otherLabel:array<u32,256>;
+var<workgroup> blankScore:f32;
 var<workgroup> winner:u32;
 var<workgroup> alternate:u32;
 var<workgroup> spelling:u32;
@@ -80,9 +81,10 @@ fn transition(id:u32)->u32{
 }
 
 fn advance(token:u32,lane:u32){
-    var update:array<vec2f,2>;
-    for(var j=0u;j<2;j++){
-        let i=lane+j*256;
+    const steps=(320+LANES-1)/LANES;
+    var update:array<vec2f,steps>;
+    for(var j=0u;j<steps;j++){
+        let i=lane+j*LANES;
         if i<320{
             var gates=embedded[token*320+i];
             if token!=1024{
@@ -96,8 +98,8 @@ fn advance(token:u32,lane:u32){
         }
     }
     workgroupBarrier();
-    for(var j=0u;j<2;j++){
-        let k=lane+j*256;
+    for(var j=0u;j<steps;j++){
+        let k=lane+j*LANES;
         if k<320 {
             c[k]=update[j].x;
             h[k]=update[j].y;
@@ -114,11 +116,7 @@ fn advance(token:u32,lane:u32){
     workgroupBarrier();
 }
 
-fn pick(base:u32,lane:u32)->u32{
-    if lane<80{
-        joint[lane]=max(vec4f(encoded[base+lane])+projection[lane],vec4f(0.));
-    }
-    workgroupBarrier();
+fn scoreLabels(lane:u32){
     var y=coefficients.outputBias[lane];
     for(var j=0u;j<80;j++){
         let x=joint[j];
@@ -138,6 +136,25 @@ fn pick(base:u32,lane:u32)->u32{
     bestLabel[lane]=lane*4+index;
     otherScore[lane]=second;
     otherLabel[lane]=lane*4+select(select(select(3u,2u,second==y.z),1u,second==y.y),0u,second==y.x);
+}
+
+fn scoreBlank()->f32{
+    var result=coefficients.blankBias.x;
+    for(var i=0u;i<80;i++){
+        result+=dot(joint[i],coefficients.blank[i]);
+    }
+    return result;
+}
+
+fn pick(base:u32,lane:u32)->u32{
+    if lane<80{
+        joint[lane]=max(vec4f(encoded[base+lane])+projection[lane],vec4f(0.));
+    }
+    workgroupBarrier();
+    // Four labels per lane. Lane 256, where present, scores the blank
+    // concurrently, keeping its original dot-product order.
+    if lane<256 {scoreLabels(lane);}
+    else if lane==256 {blankScore=scoreBlank();}
     workgroupBarrier();
     for(var round=0u;round<2;round++){
         let width=select(16u,1u,round==1);
@@ -167,10 +184,8 @@ fn pick(base:u32,lane:u32)->u32{
         workgroupBarrier();
     }
     if lane==0 {
-        var blank=coefficients.blankBias.x;
-        for(var i=0u;i<80;i++){
-            blank+=dot(joint[i],coefficients.blank[i]);
-        }
+        var blank=blankScore;
+        if LANES==256 {blank=scoreBlank();}
         winner=select(1024u,bestLabel[0],bestScore[0]>=blank);
         let margin=u32(clamp(round((bestScore[0]-otherScore[0])*8.),0.,127.));
         alternate=otherLabel[0]|(margin<<10);
@@ -188,7 +203,7 @@ fn pick(base:u32,lane:u32)->u32{
     return workgroupUniformLoad(&winner);
 }
 
-@compute @workgroup_size(256)
+@compute @workgroup_size(LANES)
 fn predict(@builtin(workgroup_id) wg:vec3u,@builtin(local_invocation_index) lane:u32){
     let range=ranges[wg.x];
     let start=range.x;
@@ -197,7 +212,7 @@ fn predict(@builtin(workgroup_id) wg:vec3u,@builtin(local_invocation_index) lane
     let mode=range.w;
     if mode==1 {
         if lane==0{spelling=history.prefix;}
-        for(var i=lane;i<320;i+=256){
+        for(var i=lane;i<320;i+=LANES){
             c[i]=history.cell[i];
             h[i]=history.hidden[i];
         }
@@ -225,7 +240,7 @@ fn predict(@builtin(workgroup_id) wg:vec3u,@builtin(local_invocation_index) lane
     if lane==0{emitted[dest]=count;}
     if mode!=0{
         if lane==0{history.prefix=spelling;}
-        for(var i=lane;i<320;i+=256){
+        for(var i=lane;i<320;i+=LANES){
             history.cell[i]=c[i];
             history.hidden[i]=h[i];
         }

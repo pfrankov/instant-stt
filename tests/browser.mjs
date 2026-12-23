@@ -14,6 +14,8 @@ import {localWeights,waitForResult} from './browser-helpers.mjs';
 const remote=process.argv.includes('--public');
 const smoke=process.argv.includes('--smoke');
 const offline=process.argv.includes('--standalone');
+const benchmark=process.argv.includes('--benchmark');
+if(benchmark && (offline || smoke))throw Error('Run --benchmark separately from --smoke and --standalone.');
 const evidence=process.env.EVIDENCE;
 const channel=process.env.CHROME_CHANNEL??'chrome';
 const base='https://pfrankov.github.io/instant-stt/';
@@ -32,7 +34,7 @@ async function capture(name){
   await page.evaluate(()=>document.fonts.ready);
   await page.screenshot({path:join(evidence,name+'.png'),animations:'disabled'});
 }
-async function verifyScore(lang,label){
+async function verifyScore(lang,label,timing){
   await page.locator('#wer:not([hidden]):not([aria-busy])').waitFor();
   const [download]=await Promise.all([page.waitForEvent('download'),el('save').click()]);
   const text=await readFile(await download.path(),'utf8');
@@ -45,7 +47,7 @@ async function verifyScore(lang,label){
   const displayed=Number((await el('werValue').textContent()).replace(',','.').replace(/[^\d.]/g,''));
   assert.equal(displayed,+(100*errors/words.length).toFixed(2));
   assert.ok(displayed>0 && displayed<5);
-  const metrics={lang,label,errors,words:words.length,displayed,elapsed:await el('modelTime').innerText(),
+  const metrics={lang,label,...timing,errors,words:words.length,displayed,elapsed:await el('modelTime').innerText(),
     speed:await el('factor').innerText(),engine:await el('engine').innerText(),
     pending:await el('reviewCount').textContent(),voices:await el('manageSpeakers').isVisible()};
   assert.equal(metrics.engine,'WebGPU');
@@ -55,6 +57,49 @@ async function verifyScore(lang,label){
     await writeFile(join(evidence,lang+'-'+label+'.json'),JSON.stringify(metrics,null,2));
   }
   return text;
+}
+
+async function benchmarkSample(lang){
+  const runs=[];
+  await el('language').selectOption(lang);
+  for(let i=0;i<=3;i++){
+    // Observe the real page. Use the click clock instead of Playwright's
+    // polling interval and finish before exporting or comparing the text.
+    await page.evaluate(()=>{
+      document.querySelector('#example').addEventListener('click',event=>{
+        const timing=window.sampleTiming={};
+        const observer=new MutationObserver(()=>{
+          const ms=performance.now()-event.timeStamp;
+          if(document.querySelector('#result:not([hidden]) #text .stamp'))timing.firstTextMs??=ms;
+          const progress=document.querySelector('#progress').value;
+          if(progress>0 && progress<1 && document.querySelector('#factor').textContent.includes('×'))
+            timing.firstRateMs??=ms;
+          if(document.querySelector('#result:not([hidden],.processing) #wer:not([hidden],[aria-busy]) #werValue')?.textContent.includes('%')){
+            timing.scoreMs=ms;
+            observer.disconnect();
+          }
+        });
+        observer.observe(document.querySelector('#result'),{subtree:true,childList:true,attributes:true});
+      },{once:true,capture:true});
+    });
+    await el('example').click();
+    await waitForResult(page,{timeout:200000});
+    await page.waitForFunction(()=>window.sampleTiming?.scoreMs>0);
+    const timing=await page.evaluate(()=>window.sampleTiming);
+    assert.ok(timing.firstTextMs>0 && timing.firstTextMs<=timing.scoreMs);
+    assert.ok(timing.firstRateMs>0 && timing.firstRateMs<timing.scoreMs,'No intermediate model rate');
+    assert.equal(await el('manageSpeakers').isVisible(),lang==='en');
+    await verifyScore(lang,i?'run-'+i:'warmup',timing);
+    const shown=(await el('modelTime').innerText()).replace(/\s/g,'').replace(',','.');
+    const modelSeconds=parseFloat(shown)/(/(мс|ms)$/.test(shown)?1000:1);
+    assert.ok(modelSeconds>0);
+    if(i)runs.push({...timing,modelSeconds});
+    await el('again').click();
+    await el('example').waitFor();
+  }
+  const median=key=>runs.map(r=>r[key]).sort((a,b)=>a-b)[1];
+  console.log('Median',JSON.stringify({lang,modelSeconds:median('modelSeconds'),
+    firstTextMs:median('firstTextMs'),scoreMs:median('scoreMs')}));
 }
 
 try{
@@ -86,7 +131,9 @@ try{
     assert.equal(await el('example').isVisible(),code==='en'||code==='ru');
     assert.equal((await el('package').textContent()).includes('GigaAM'),['en','ru'].includes(code));
   }
-  if(offline&&smoke){
+  if(benchmark){
+    for(const lang of ['en','ru'])await benchmarkSample(lang);
+  }else if(offline&&smoke){
     // The portable HTML includes its worker and runtime. Exercise the actual
     // controls after a disconnected reload, without importing a sibling SDK.
     await el('prepare').click();

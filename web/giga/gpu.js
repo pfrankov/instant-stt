@@ -2,6 +2,9 @@
 // and scratch buffers, so an input never needs an hour of feature maps.
 const blocks=(n,k)=>Math.ceil(n/k);
 const rounded=(n,k)=>blocks(n,k)*k;
+// Peak scratch is the output of conv1 followed by the 62 patches it feeds.
+// Transformer activations use at most 12 pages of 1024 scalars per step.
+const scratchWidth=4*1024+2*31*144;
 const prepareNames=['mel','conv1','patches','frontDepth','stage','maskRows','rms','rotary','attend','mean','convolution','linear','linear4'];
 
 async function compile(device,label,code) {
@@ -41,34 +44,54 @@ function upload(device,buffer,bytes,offset=0) {
 }
 async function pipelines(device,module,layout,names) {
   const pipelineLayout=device.createPipelineLayout({bindGroupLayouts:[layout]});
-  const entries=await Promise.all(names.map(async name=>[name,
-    await device.createComputePipelineAsync({label:name,layout:pipelineLayout,compute:{module,entryPoint:name}})]));
+  const entries=await Promise.all(names.map(async name=>{
+    const compute=name==='linear4'
+      ? {module,entryPoint:'linear',constants:{PACKED:1}}
+      : {module,entryPoint:name};
+    return [name,await device.createComputePipelineAsync({label:name,layout:pipelineLayout,compute})];
+  }));
   return Object.fromEntries(entries);
 }
 
+// The larger FP16 tile uses 16 KiB of shared memory. The extra predictor
+// lanes let one workgroup update all 320 recurrent channels together.
+export function executionShape(adapter, half) {
+  const {limits} = adapter;
+  const wide = half && adapter.info?.vendor === 'apple' &&
+    limits.maxComputeWorkgroupStorageSize >= 16384 &&
+    limits.maxComputeWorkgroupSizeX >= 320 && limits.maxComputeInvocationsPerWorkgroup >= 320;
+  return wide
+    ? {batch:4, tile:64, lanes:320, windows:64, lookahead:true}
+    : {batch:2, tile:32, lanes:256, windows:32, lookahead:false};
+}
+
 export class GigaGPU {
-  static async create(pack,shaders,{batch=2,packed=true,fp32=false}={}) {
-    if(!Number.isInteger(batch)||batch<1||batch>16)throw Error('Expected a batch size from 1 to 16');
+  static async create(pack,shaders,{batch,packed=true,fp32=false}={}) {
     if(!navigator.gpu)throw Error('WebGPU requires a supported browser and a secure origin');
     const adapter=await navigator.gpu.requestAdapter({powerPreference:'high-performance'});
     if(!adapter||adapter.info?.isFallbackAdapter)throw Error('No hardware WebGPU adapter');
     const half=!fp32&&adapter.features.has('shader-f16');
-    const size=Math.max(rounded(pack.data.byteLength,16),batch*640*16384*(half?2:4));
+    const shape=executionShape(adapter,half);
+    batch??=shape.batch;
+    if(!Number.isInteger(batch)||batch<1||batch>16)throw Error('Expected a batch size from 1 to 16');
+    const size=Math.max(rounded(pack.data.byteLength,16),batch*640*scratchWidth*(half?2:4));
     if(size>adapter.limits.maxStorageBufferBindingSize||size>adapter.limits.maxBufferSize)
       throw Error('This adapter cannot hold the requested batch and checkpoint');
     const device=await adapter.requestDevice({requiredFeatures:half?['shader-f16']:[],
-      requiredLimits:{maxBufferSize:Math.max(size,268435456),maxStorageBufferBindingSize:Math.max(size,134217728)}});
+      requiredLimits:{maxBufferSize:Math.max(size,268435456),maxStorageBufferBindingSize:Math.max(size,134217728),
+        maxComputeWorkgroupSizeX:shape.lanes,maxComputeInvocationsPerWorkgroup:shape.lanes}});
     let model;
     try{
-      model=new GigaGPU(device,batch,packed,half);
+      model=new GigaGPU(device,batch,packed,half,shape);
       model.adapter=adapter.info.vendor+' '+adapter.info.architecture;
       await model.init(pack,shaders);
       return model;
     }catch(e){device.destroy();throw e;}
   }
 
-  constructor(device,batch,packed,half) {
+  constructor(device,batch,packed,half,shape) {
     this.device=device;
+    this.shape=shape;
     this.batch=batch;
     this.packed=packed;
     this.half=half;
@@ -87,14 +110,8 @@ export class GigaGPU {
     d.pushErrorScope('validation');
     const preamble=this.half?'enable f16;\nalias V=vec4h;\n':'alias V=vec4f;\n';
     this.layout=createLayout(d,['storage','read-only-storage','read-only-storage','read-only-storage','uniform','read-only-storage','read-only-storage']);
-    const graph=compile(d,'GigaAM',preamble+shaders.ops+'\n'+shaders.mm).then(module=>
+    const graph=compile(d,'GigaAM',preamble+'const TILE_K='+this.shape.tile+'u;\n'+shaders.ops+'\n'+shaders.mm).then(module=>
       pipelines(d,module,this.layout,prepareNames));
-    const scratch=640*this.batch;
-    this.arena=allocate(d,16384*scratch*this.scalar,u.STORAGE|u.COPY_DST|u.COPY_SRC,'activation arena');
-    this.lens=allocate(d,this.batch*4,u.STORAGE|u.COPY_DST,'mel lengths');
-    this.pool=[];
-    this.stride=160*(640*4+1);
-    this.samples=allocate(d,this.batch*this.stride*4,u.STORAGE|u.COPY_DST,'audio batch');
     this.table={};
     const constants=new Float32Array(524288);
     let used=4096; // a neutral bias for the tied stage projections
@@ -174,6 +191,13 @@ export class GigaGPU {
     await d.queue.onSubmittedWorkDone();
     raw.destroy();
     control.destroy();
+    // Release the temporary checkpoint before reserving the larger audio batch.
+    const scratch=640*this.batch;
+    this.arena=allocate(d,scratchWidth*scratch*this.scalar,u.STORAGE|u.COPY_DST|u.COPY_SRC,'activation arena');
+    this.lens=allocate(d,this.batch*4,u.STORAGE|u.COPY_DST,'mel lengths');
+    this.pool=[];
+    this.stride=160*(640*4+1);
+    this.samples=allocate(d,this.batch*this.stride*4,u.STORAGE|u.COPY_DST,'audio batch');
     const error=await d.popErrorScope();
     if(error||this.failure)throw error||this.failure;
   }
@@ -203,7 +227,8 @@ export class GigaGPU {
       op(packed?'linear4':'linear',{x,dst,rows,cols,k,mode,res,bias:a[name+'.b']??0,tag:a[name+'.smooth']??0,group,...settings},
         [blocks(cols,64),blocks(rows,64)],mat);
     };
-    const input=14*page;
+    // Once conv1 has read the spectrogram its storage is free for patches.
+    const input=4*page;
     op('mel',{dst:input,k:this.stride,bias:a.window,extra:a.twiddles,y:a.bands,z:a.mel,length:time*4},[time*4,batch]);
     op('conv1',{x:input,dst:0,rows:n*4*64,cols:16,length:time*4,extra:a['f.c1'],bias:a['f.c1.b']});
     op('patches',{x:0,dst:4*page,rows:n*2*31,cols:144,k:16,length:time*2,ds:1,extra:31,y:64});
