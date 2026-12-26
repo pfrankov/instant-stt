@@ -159,7 +159,8 @@ export const strings = {
   cached: pick('Verifying saved model…', 'Проверяем модель из кеша…'),
   downloaded: pick('Verifying downloaded model…', 'Проверяем загруженную модель…'),
   loading: pick('Starting model…', 'Запускаем модель…'),
-  forget: pick('Remove saved model', 'Удалить пакет из кеша'),
+  removeModel: pick('Remove', 'Удалить'),
+  forget: pick('Remove speech model', 'Удалить модель речи из кеша'),
   forgetError: pick('Could not remove the saved model from this browser.', 'Не удалось удалить пакет из кеша браузера.'),
   mb: pick(' MB', ' МБ'),
   hour: pick('1 hour', '1 час'),
@@ -193,9 +194,7 @@ export const strings = {
   firstLine: pick('First line', 'Первая реплика'),
   turnAt: time => pick('Speaker at ', 'Реплика в ') + time,
   detected: n => numbers.format(n) + ' ' + voices[forms.select(n)],
-  speakerInfo: pick(
-    'When you record or open a file, the browser identifies speakers using two models from this site (29.8 MB). Select the speaker count above the transcript to edit names or adjust the count.',
-    'При записи или открытии файла браузер различает голоса с помощью двух моделей с этого сайта (29,8 МБ). Чтобы изменить имена или количество участников, нажмите на число голосов над текстом.'),
+  speakerInfo: pick('Speaker detection', 'Разделение голосов'),
   forgetSpeakers: pick('Remove speaker models', 'Удалить модели голосов из кеша'),
   detecting: pick('Labeling speakers', 'Разделяем по голосам'),
   voiceDownload: pick('Downloading speaker models', 'Загружаем модели голосов'),
@@ -241,21 +240,9 @@ export const strings = {
   next: pick('Next match', 'Следующее совпадение'),
   find: pick('Find in transcript', 'Найти в тексте'),
   searchIndex: pick('Searching…', 'Ищем…'),
-  saveSearch: pick('Save search model for offline use', 'Скачать модель для поиска без сети'),
+  semanticSearch: pick('Semantic search', 'Поиск по смыслу'),
+  saveSearch: pick('Download', 'Скачать'),
   forgetSearch: pick('Remove search model', 'Удалить модель поиска из кеша'),
-  searchInfo(size, state) {
-    if (state === 'saved') return pick(
-      'Search model saved in this browser (' + size + '). Your queries stay on this device.',
-      'Модель поиска (' + size + ') сохранена в этом браузере. Запросы остаются на устройстве.');
-    if (state === 'session') return pick(
-      'The search model (' + size + ') is available until you close this page.',
-      'Модель поиска (' + size + ') доступна до закрытия страницы.');
-    return pick(
-      'Text matches appear immediately. The first search for related passages downloads a model from Hugging Face (' + size + '). Your queries stay on this device.',
-      'Совпадения по тексту видны сразу. Для поиска по смыслу браузер при первом запросе скачает модель с Hugging Face (' + size + '). Запросы остаются на устройстве.');
-  },
-  exactOnly: pick('For this recording language, search finds exact matches only.',
-    'Для этого языка записи доступен поиск по точным совпадениям.'),
   search: pick('Search transcript', 'Поиск по тексту'),
   closeSearch: pick('Close search', 'Закрыть поиск'),
   clearSearch: pick('Clear search', 'Очистить поиск'),
@@ -268,30 +255,14 @@ export const strings = {
   copied: pick('Copied', 'Скопировано'),
   save: pick('Save as TXT', 'Скачать TXT'),
   modelsPrivacy: pick('Models & privacy', 'Модели и приватность'),
-  usageLabel: pick('Share usage statistics', 'Отправлять статистику использования'),
+  usageLabel: pick('Share usage statistics', 'Делиться статистикой'),
   usageInfo: pick(
-    'PostHog EU counts visits, traffic sources, button clicks and transcriptions by language, input, length range and speed. A random ID lasts for this tab. We never record your screen or what you type.',
-    'PostHog EU считает посещения, источники переходов, нажатия кнопок и обработки по языку, способу ввода, диапазону длительности и скорости. Случайный номер действует только в этой вкладке. Экран и введённый текст не записываются.'),
-  privacyInfo: pick(
-    'Your browser transcribes speech, identifies speakers and searches the transcript on this device. It never sends your recording, transcript or searches to a server.',
-    'Браузер распознаёт речь, различает голоса и ищет по тексту на этом устройстве. Запись, расшифровка и поисковые запросы не отправляются на сервер.'),
-  about: pick('Models and sample audio', 'Модели и пример записи'),
+    'PostHog EU counts visits, clicks and transcriptions. No audio, text or searches.',
+    'PostHog EU считает визиты, клики и расшифровки. Без аудио, текста и запросов.'),
   models: pick('Models', 'Модели'),
   selectingModel: pick('Selecting a model…', 'Подбираем модель…'),
-  storageInfo: pick(
-    'Dragging a file onto the page or opening the file picker starts the speech download from GitHub, including a small word list for some languages. Improve reuses those files. In the standalone HTML file, Download now saves speech and speaker models for offline use.',
-    'Когда вы перетаскиваете файл на страницу или открываете окно выбора, браузер скачивает с GitHub пакет речи и частотный словарь, если он есть для выбранного языка. Для улучшения используются те же файлы. В локальном HTML-файле кнопка «Скачать заранее» сохраняет модели речи и голосов для работы без сети.'),
-  deviceInfo: pick(
-    'The browser chooses a speech model for your device and recording language. Auto uses WebGPU when available. CPU mode runs locally with WebAssembly.',
-    'Браузер подбирает модель для вашего устройства и языка записи. В режиме «Авто» используется доступный WebGPU. В режиме CPU речь распознаётся на устройстве через WebAssembly.'),
-  code: pick('Instant Voice to Text source', 'Исходный код Instant Voice to Text'),
-  publicDomain: pick('Public domain in the US', 'Общественное достояние в США'),
-  credits: {
-    en: pick('One hour in English from Fyodor Dostoevsky’s novella, translated by Constance Garnett. Read by Jennifer Anne Shivel and Bill Boerst for LibriVox.',
-      'Час из повести Ф. М. Достоевского на английском в переводе Констанс Гарнетт. Читают Jennifer Anne Shivel и Bill Boerst, LibriVox.'),
-    ru: pick('One hour in Russian from Part Two, Chapter IV of Ivan Goncharov’s novel. Read by tovarisch for LibriVox.',
-      'Час из романа И. А. Гончарова. Часть вторая, глава IV. Читает tovarisch, LibriVox.')
-  },
+  licenses: pick('Licenses', 'Лицензии'),
+  sampleSource: pick('Sample on LibriVox', 'Пример на LibriVox'),
   wait: pick('Please wait', 'Дождитесь завершения'),
   canStop: pick('You can stop the current task.', 'Текущую операцию можно остановить.'),
   chooseOne: pick('Choose one file', 'Выберите один файл'),

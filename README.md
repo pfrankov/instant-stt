@@ -59,7 +59,7 @@ The reports count page views, referring sites by category, selected controls and
 | Automatic | [HTML](https://pfrankov.github.io/instant-stt/instant-stt.html) | [ZIP](https://pfrankov.github.io/instant-stt/instant-stt.zip) | `node scripts/serve.mjs` |
 | Lite · TinyASR only | [HTML](https://pfrankov.github.io/instant-stt/instant-stt-lite.html) | [ZIP](https://pfrankov.github.io/instant-stt/instant-stt-lite.zip) | `node scripts/serve.mjs --lite` |
 
-**Single file.** Save the HTML link to disk and open it in a browser with WebAssembly JSPI. Both examples are built in. While online, select the recording language and processing mode, then click **Download now**. To save the search model too, open **Models and sample audio**. Use the same file, mode and browser profile offline.
+**Single file.** Save the HTML link to disk and open it in a browser with WebAssembly JSPI. Both examples are built in. While online, select the recording language and processing mode, then click **Download now**. To save the search model too, open **Models** and click **Download** next to **Semantic search**. Use the same file, mode and browser profile offline.
 
 **Local site.** Unzip the archive and run the command above inside `instant-stt` with Node.js 22 or later. Both archives include speaker detection and their English, Russian and Ukrainian speech weights. [Verify the downloads](https://pfrankov.github.io/instant-stt/SHA256SUMS.txt).
 

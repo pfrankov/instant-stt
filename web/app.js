@@ -8,7 +8,7 @@ import { initReader, addWindow, addWaveform, resetReader, openReader, setTotal, 
 import { bytes, prepareRuntime } from './resource.js';
 import { searchModelFor } from './search-models.js';
 import { forgetSearchFiles, saveSearchFiles } from './search.js';
-import { Transcriber, modelFor, forgetModel } from './transcriber.js';
+import { Transcriber, modelFor, forgetModel, speakerModelBytes } from './transcriber.js';
 import { fileModelState, preloadSpeech, prepareFileModels } from './file-models.js';
 import { groupState } from './models.js';
 import { locale } from './languages.js';
@@ -135,19 +135,20 @@ function preload(source) {
 window.addEventListener('pagehide', cancelPreload);
 $('forgetSpeakers').addEventListener('click', cancelPreload);
 
-const searchDetails = $('searchInfo').closest('details');
+$('speakerSize').textContent = mb(speakerModelBytes);
+const searchDetails = $('searchModel').closest('details');
 let savingSearch;
 async function refreshSearchCache() {
   if (!searchDetails.open) return;
   const code = language.value;
   const model = searchModelFor(code);
-  const state = model && await groupState(model.files);
+  $('searchModel').hidden = !model;
+  if (!model) return;
+  $('searchSize').textContent = mb(model.size);
+  const state = await groupState(model.files);
   if (code !== language.value) return;
-  $('searchInfo').textContent = model
-    ? strings.searchInfo(mb(model.size).replace(' ', '\u00a0'), state) : strings.exactOnly;
-  $('searchInfo').hidden = false;
-  $('saveSearch').hidden = !model || state === 'saved';
-  $('forgetSearch').hidden = !model || state === 'missing';
+  $('saveSearch').hidden = state === 'saved';
+  $('forgetSearch').hidden = state === 'missing';
 }
 searchDetails.addEventListener('toggle', refreshSearchCache);
 window.addEventListener('pagehide', () => savingSearch?.abort());
@@ -200,8 +201,8 @@ async function refreshModel() {
   language.title = languageName(code);
   language.classList.toggle('long', language.title.length > 10);
   showExample(code);
-  $('package').textContent = [giga?spec.name:'TinyASR', mb(spec.archiveSize), spec.languages.map(languageName).join(', ')].join(' · ');
-  $('modelSource').textContent=giga?'GigaAM v4':'TinyASR';
+  $('modelSource').textContent = giga ? spec.name : name;
+  $('speechSize').textContent = mb(spec.archiveSize);
   $('modelSource').href=giga?'https://huggingface.co/ai-sage/GigaAM-v4':'https://github.com/dkaraush/tinyasr';
   const {speech, session, bytes, missing} = await fileModelState(code,plan.backend);
   if (code !== language.value || plan.backend!==backend.value || preparing) return;

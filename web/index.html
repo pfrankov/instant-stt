@@ -458,25 +458,40 @@
     <label class="voice-visibility"><input type="checkbox" id="showSpeakers" checked><span data-text="showSpeakers"></span></label>
   </section>
   <footer class="frame">
-    <p id="formats">WAV, MP3, M4A, FLAC, Ogg Opus, MP4, MOV</p>
+    <a class="source-link" href="https://github.com/pfrankov/instant-stt" rel="noreferrer" target="_blank">GitHub</a>
     <details>
-      <summary><span id="about"></span> <svg aria-hidden="true"><use href="#icon-down"/></svg></summary>
-      <p data-text="privacyInfo"></p>
-      <p class="usage" hidden>
-        <label><input type="checkbox" id="usageMetrics" aria-describedby="usageInfo"> <span data-text="usageLabel"></span></label>
-        <span id="usageInfo" data-text="usageInfo"></span>
-      </p>
-      <p data-text="storageInfo"></p>
-      <p id="package"></p>
-      <button type="button" class="link" id="forget" hidden data-text="forget"></button>
-      <p id="speakerInfo" data-text="speakerInfo"></p>
-      <button type="button" class="link" id="forgetSpeakers" hidden data-text="forgetSpeakers"></button>
-      <p id="searchInfo" hidden></p>
-      <button type="button" class="link" id="saveSearch" hidden data-text="saveSearch"></button>
-      <button type="button" class="link" id="forgetSearch" hidden data-text="forgetSearch"></button>
-      <p data-text="deviceInfo"></p>
-      <p><a href="https://github.com/pfrankov/instant-stt" rel="noreferrer" target="_blank" data-text="code"></a> · <a id="modelSource" rel="noreferrer" target="_blank"></a> · <a href="https://www.gnu.org/licenses/gpl-3.0.html" rel="noreferrer" target="_blank">GPL-3.0-or-later</a></p>
-      <p id="credits"><a id="bookLink" rel="noreferrer" target="_blank"></a>. <span id="readers"></span> <a href="https://librivox.org/pages/public-domain/" rel="noreferrer" target="_blank" data-text="publicDomain"></a>.</p>
+      <summary><span id="about" data-text="models"></span><svg aria-hidden="true"><use href="#icon-down"/></svg></summary>
+      <div class="footer-info">
+        <div class="model-list">
+          <div class="model-row" id="package">
+            <a id="modelSource" rel="noreferrer" target="_blank"></a>
+            <span class="model-size" id="speechSize"></span>
+            <button type="button" class="link" id="forget" hidden data-label="forget" data-text="removeModel"></button>
+          </div>
+          <div class="model-row">
+            <span data-text="speakerInfo"></span>
+            <span class="model-size" id="speakerSize"></span>
+            <button type="button" class="link" id="forgetSpeakers" hidden data-label="forgetSpeakers" data-text="removeModel"></button>
+          </div>
+          <div class="model-row" id="searchModel" hidden>
+            <span id="searchInfo" data-text="semanticSearch"></span>
+            <span class="model-size" id="searchSize"></span>
+            <button type="button" class="link" id="saveSearch" hidden aria-describedby="searchInfo searchSize" data-text="saveSearch"></button>
+            <button type="button" class="link" id="forgetSearch" hidden data-label="forgetSearch" data-text="removeModel"></button>
+          </div>
+        </div>
+        <div class="footer-notes">
+          <p class="usage" hidden>
+            <label><input type="checkbox" id="usageMetrics" aria-describedby="usageInfo"><span data-text="usageLabel"></span></label>
+            <span id="usageInfo" data-text="usageInfo"></span>
+          </p>
+          <p id="formats">WAV, MP3, M4A, FLAC, Ogg Opus, MP4, MOV</p>
+          <p class="sources">
+            <a href="https://github.com/pfrankov/instant-stt/blob/main/NOTICE.md" rel="noreferrer" target="_blank" data-text="licenses"></a>
+            <a id="bookLink" hidden rel="noreferrer" target="_blank" data-text="sampleSource"></a>
+          </p>
+        </div>
+      </div>
     </details>
   </footer>
 </body>

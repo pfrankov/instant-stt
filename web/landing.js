@@ -35,16 +35,14 @@ export const mb = (bytes, maximumFractionDigits = 1) =>
 
 export function showExample(code) {
   const sample = examples[code];
-  $('example').hidden = $('credits').hidden = !sample;
-  $('about').textContent = analytics ? strings.modelsPrivacy : sample ? strings.about : strings.models;
+  $('example').hidden = $('bookLink').hidden = !sample;
   if (!sample) return;
   const size = mb(sample.bytes, 2);
-  $('bookTitle').lang = $('bookLink').lang = code;
-  $('bookTitle').textContent = $('bookLink').textContent = sample.title;
+  $('bookTitle').lang = code;
+  $('bookTitle').textContent = sample.title;
   document.querySelector('.metadata').textContent = strings.hour + ' · ' + size;
   $('example').setAttribute('aria-label', [strings.example, sample.title, strings.hour, size].join(', '));
   $('bookLink').href = sample.source;
-  $('readers').textContent = strings.credits[code];
 }
 
 showExample(ui);

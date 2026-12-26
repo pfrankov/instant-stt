@@ -130,6 +130,18 @@ try{
   await page.setViewportSize({width:390,height:844});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await capture('start-mobile');
+  const footer=page.locator('footer');
+  assert.ok(await el('formats').isHidden());
+  await footer.locator('summary').click();
+  await el('saveSearch').waitFor();
+  assert.ok(await el('bookLink').isVisible());
+  const panel=await footer.locator('.footer-info').boundingBox();
+  assert.ok(panel.width>=(await footer.boundingBox()).width-1);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await el('language').selectOption('am');
+  assert.ok(await el('bookLink').isHidden());
+  assert.ok(await el('searchModel').isHidden());
+  await footer.locator('summary').click();
   if(!mobile)await page.setViewportSize({width:1360,height:850});
   for(const code of ['uk','de','en','ru']){
     await el('language').selectOption(code);
