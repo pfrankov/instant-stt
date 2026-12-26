@@ -132,6 +132,9 @@ try{
   await capture('start-mobile');
   const footer=page.locator('footer');
   assert.ok(await el('formats').isHidden());
+  const description=await el('browse').evaluate(button=>button.ariaDescribedByElements
+    .filter(node=>node.getClientRects().length).map(node=>node.textContent).join(' '));
+  assert.match(description,/WAV.*MP3.*MOV/);
   await footer.locator('summary').click();
   await el('saveSearch').waitFor();
   assert.ok(await el('bookLink').isVisible());

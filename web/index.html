@@ -148,7 +148,7 @@
             <svg aria-hidden="true"><use href="#icon-down"/></svg>
           </div>
           <input type="file" id="audio" accept=".wav,.flac,.mp3,.m4a,.opus,.ogg,.mp4,.mov,audio/ogg,audio/wav,audio/flac,audio/mpeg,audio/mp4,video/mp4,video/quicktime" hidden>
-          <button id="browse" class="primary" aria-describedby="privacy hint formats">
+          <button id="browse" class="primary" aria-describedby="privacy hint">
             <svg aria-hidden="true"><use href="#icon-folder"/></svg><span data-text="browse"></span>
           </button>
           <button id="record" class="outline" data-title="recordHint" data-label="microphone" aria-describedby="privacy">
@@ -485,7 +485,7 @@
             <label><input type="checkbox" id="usageMetrics" aria-describedby="usageInfo"><span data-text="usageLabel"></span></label>
             <span id="usageInfo" data-text="usageInfo"></span>
           </p>
-          <p id="formats">WAV, MP3, M4A, FLAC, Ogg Opus, MP4, MOV</p>
+          <p id="formats" data-text="formats"></p>
           <p class="sources">
             <a href="https://github.com/pfrankov/instant-stt/blob/main/NOTICE.md" rel="noreferrer" target="_blank" data-text="licenses"></a>
             <a id="bookLink" hidden rel="noreferrer" target="_blank" data-text="sampleSource"></a>

@@ -14,6 +14,7 @@ const voices = pick({ one:'speaker', other:'speakers' }, { one:'голос', few
 const modelTime = (ms, minimumFractionDigits=0) => ms < 1000
   ? ms.toLocaleString(ui, {maximumFractionDigits:1}) + pick(' ms', ' мс')
   : (ms / 1000).toLocaleString(ui, {minimumFractionDigits, maximumFractionDigits:2}) + pick(' s', ' с');
+const formats = 'WAV, MP3, M4A, FLAC, Ogg Opus, MP4, MOV';
 const canShareAudio=Boolean(globalThis.navigator?.mediaDevices?.getDisplayMedia);
 const micOnly=pick('Record with microphone', 'Записать с микрофона');
 
@@ -35,7 +36,8 @@ export const strings = {
   localHeadline: pick('Entirely in your browser', 'Полностью локально'),
   privacy: pick('Your recording and transcript stay on your device.', 'Запись и текст остаются на вашем устройстве.'),
   dropHint: pick('Drop audio or video anywhere on this page.', 'Перетащите аудио или видео в любое место страницы.'),
-  startHint: pick('Transcription starts automatically.', 'Распознавание начнётся автоматически.'),
+  formats,
+  startHint: pick('Transcription starts automatically.', 'Распознавание начнётся автоматически.') + ' ' + formats,
   language: pick('Audio language', 'Язык записи'),
   browse: pick('Choose file', 'Выбрать файл'),
   record: pick('Record', 'Записать'),
