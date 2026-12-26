@@ -6,7 +6,7 @@ import {execFileSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {chromium} from 'playwright';
-import {testSite} from './browser-helpers.mjs';
+import {testSite,privateRun} from './browser-helpers.mjs';
 
 const site=await testSite();
 const dir=await mkdtemp(join(tmpdir(),'instant-stt-'));
@@ -23,6 +23,7 @@ try{
   const p=await browser.newPage({locale:'en-US'});
   const errors=[];
   p.on('pageerror',e=>errors.push(e.message));
+  await privateRun(p);
   await p.goto(site.url);
   assert.equal(await p.title(),'Instant Voice to Text');
   const picker=await p.evaluateHandle(()=>{

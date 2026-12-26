@@ -267,6 +267,11 @@ export const strings = {
   saveText: pick('Save as TXT with timestamps', 'Скачать TXT с таймкодами'),
   copied: pick('Copied', 'Скопировано'),
   save: pick('Save as TXT', 'Скачать TXT'),
+  modelsPrivacy: pick('Models & privacy', 'Модели и приватность'),
+  usageLabel: pick('Share usage statistics', 'Отправлять статистику использования'),
+  usageInfo: pick(
+    'PostHog EU counts visits, traffic sources, button clicks and transcriptions by language, input, length range and speed. A random ID lasts for this tab. We never record your screen or what you type.',
+    'PostHog EU считает посещения, источники переходов, нажатия кнопок и обработки по языку, способу ввода, диапазону длительности и скорости. Случайный номер действует только в этой вкладке. Экран и введённый текст не записываются.'),
   privacyInfo: pick(
     'Your browser transcribes speech, identifies speakers and searches the transcript on this device. It never sends your recording, transcript or searches to a server.',
     'Браузер распознаёт речь, различает голоса и ищет по тексту на этом устройстве. Запись, расшифровка и поисковые запросы не отправляются на сервер.'),

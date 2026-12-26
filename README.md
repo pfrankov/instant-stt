@@ -44,6 +44,14 @@ Both speaker models come from the same site as the app. If a transfer is interru
 
 **WAV, MP3, M4A, FLAC, Ogg Opus, MP4 and MOV** are supported. For MP4 and MOV, use AAC audio. Microphone access requires a secure origin and permission from the browser.
 
+## Usage statistics on the public demo
+
+The GitHub Pages app sends a small set of usage events to PostHog EU. Open **Models & privacy** in the footer to turn off **Share usage statistics**. The app also respects Global Privacy Control and Do Not Track. The portable HTML files, local builds and self-hosted copies do not send usage events.
+
+The reports count page views, referring sites by category, selected controls and transcription starts, completions, cancellations and failures. They distinguish recording and UI languages, device class, input method, initial and improved passes, CPU or WebGPU, audio length range and processing speed. Speed uses the same active model time as the on-screen multiplier. A random tab ID groups events within a visit. Counts of distinct visits are estimates of usage, not an exact count of people.
+
+[The event sender](web/analytics.js) uses an allowlist. It sends no audio, file names, transcripts, search queries, dictionary entries, raw keystrokes, referring URLs or URL parameters. Session replay, person profiles and geography enrichment are disabled. The PostHog project discards client IP addresses.
+
 ## Run locally
 
 | Build | Portable HTML | Site and sources | Start after unzipping |
@@ -76,6 +84,7 @@ cargo test --locked
 node tests/browser.mjs --smoke
 node tests/browser.mjs --lite --smoke
 node tests/model-selection.mjs
+node tests/analytics-browser.mjs
 node tests/browser.mjs
 node tests/browser.mjs --mobile
 node tests/streams.mjs
@@ -89,4 +98,8 @@ The smoke test uses CPU transcription and interrupts one speaker download locall
 
 The device audio test plays one reader through Chrome’s test microphone and the other through a separate local tab. It checks live speaker labels, tab closure and the transcript after reloading the mixed WAV. Run `node tests/device-audio.mjs --public --warm` to measure a recording with saved models. Omit `--warm` to include the first download. [Verification scenarios in Russian](docs/scenarios.ru.md).
 
+The analytics browser test runs the real CPU worker with a local test endpoint. It verifies the event payloads, keyboard activation, file inputs, cancellations and opt-out. Public performance tests use the privacy signal to avoid counting benchmark runs.
+
 Pushes to `main` rebuild, test and publish the site, both HTML files, ZIPs and checksums through [GitHub Actions](.github/workflows/pages.yml).
+
+The Pages deployment adds the public `POSTHOG_PROJECT_TOKEN` repository variable only after the downloads are packaged. The token must be an ingestion token prefixed with `phc_`. Never put a personal or secret API key in the web client.

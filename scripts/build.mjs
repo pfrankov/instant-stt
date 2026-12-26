@@ -57,7 +57,7 @@ await build({...options,entryPoints:['web/search-worker.js','web/wer-worker.js']
 // Preload only the UI graph. Engines and weights stay lazy.
 const {metafile}=await build({entryPoints:[out+'/app.js'],bundle:true,format:'esm',write:false,metafile:true});
 const imports=Object.keys(metafile.inputs).map(p=>relative(out,p).split(sep).join('/'))
-  .filter(p=>p!=='app.js').map(p=>'<link rel="modulepreload" href="./'+p+'">').join('\n  ');
+  .filter(p=>p!=='app.js' && p!=='analytics.js').map(p=>'<link rel="modulepreload" href="./'+p+'">').join('\n  ');
 const html=await readFile('web/index.html','utf8');
 await writeFile(out+'/index.html',html.replace('<script type="module"',imports+'\n  <script type="module"'));
 console.log('Built instant-stt in '+out+'/');

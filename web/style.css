@@ -244,6 +244,9 @@ details[open] summary svg { transform:rotate(180deg); }
 summary:hover { color:var(--ink); }
 details p,details .link { grid-column:1 / -1; max-width:78ch; overflow-wrap:anywhere; }
 details .link { width:fit-content; min-height:34px; }
+.usage label { display:flex; align-items:center; gap:7px; min-height:32px; color:var(--ink); cursor:pointer; }
+.usage input { margin:0; accent-color:var(--accent); }
+.usage label:has(:disabled) { cursor:default; }
 @keyframes illuminate { from { opacity:0; } }
 @keyframes enter { from { transform:translateY(13px); } }
 @keyframes arrow-in { from { transform:translateX(-.32em) scaleX(.62); opacity:0; } }

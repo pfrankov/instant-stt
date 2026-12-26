@@ -30,10 +30,15 @@ export function filename(name, partial, ui) {
 const rates = Object.fromEntries(['en', 'ru'].map(ui => [ui, [0, 1, 2].map(maximumFractionDigits =>
   new Intl.NumberFormat(ui, { maximumFractionDigits, useGrouping:true }))]));
 
-export function processingRate(audioSeconds, milliseconds, ui) {
-  if (!(audioSeconds > 0 && milliseconds > 0)) return '';
+export function rate(audioSeconds, milliseconds) {
+  if (!(audioSeconds > 0 && milliseconds > 0)) return 0;
   const ratio = audioSeconds * 1000 / milliseconds;
-  if (!Number.isFinite(ratio) || ratio === 0) return '';
+  return Number.isFinite(ratio) ? ratio : 0;
+}
+
+export function processingRate(audioSeconds, milliseconds, ui) {
+  const ratio = rate(audioSeconds, milliseconds);
+  if (!ratio) return '';
   if (ratio < .01) return '<' + rates[ui][2].format(.01) + '×';
   const precision = ratio >= 10 ? 0 : ratio >= 1 ? 1 : 2;
   return rates[ui][precision].format(ratio) + '×';

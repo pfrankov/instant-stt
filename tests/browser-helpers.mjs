@@ -23,6 +23,13 @@ export function waitForResult(page,options){
   return page.locator('body:has(#result:not([hidden],.processing)) #again').waitFor(options);
 }
 
+// Keep repeated public benchmarks out of product metrics. The public smoke
+// scenarios still fail on any outbound POST, including an ignored opt-out.
+export async function privateRun(page) {
+  if (process.argv.includes('--public'))
+    await page.addInitScript(() => Object.defineProperty(navigator, 'globalPrivacyControl', {value:true}));
+}
+
 // Alternate the two readers of the actual English example. No extra samples
 // or microphone access are required to exercise the speaker pipeline.
 export function twoReaders(file) {

@@ -21,13 +21,22 @@ for (const [value, label] of labels) {
   language.add(new Option(label, value, value === ui, value === ui));
 }
 
+// The optional collector must not prevent loading, even if its module is blocked.
+export let analytics;
+if (document.querySelector('meta[name="posthog-project-token"]')) {
+  import('./analytics.js').then(({initAnalytics}) => {
+    analytics = initAnalytics(window, languages, ui);
+    if (analytics) $('about').textContent = strings.modelsPrivacy;
+  }).catch(() => {});
+}
+
 export const mb = (bytes, maximumFractionDigits = 1) =>
   (bytes / 1e6).toLocaleString(ui, { maximumFractionDigits }) + strings.mb;
 
 export function showExample(code) {
   const sample = examples[code];
   $('example').hidden = $('credits').hidden = !sample;
-  $('about').textContent = sample ? strings.about : strings.models;
+  $('about').textContent = analytics ? strings.modelsPrivacy : sample ? strings.about : strings.models;
   if (!sample) return;
   const size = mb(sample.bytes, 2);
   $('bookTitle').lang = $('bookLink').lang = code;

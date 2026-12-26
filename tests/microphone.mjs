@@ -5,7 +5,7 @@ import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {chromium} from 'playwright';
-import {localWeights,twoReaders,waitForResult,testSite} from './browser-helpers.mjs';
+import {localWeights,twoReaders,waitForResult,testSite,privateRun} from './browser-helpers.mjs';
 
 const live=process.argv.includes('--public');
 const standalone=process.argv.includes('--standalone');
@@ -31,6 +31,7 @@ try {
   if (!live) {
     await localWeights(p,['en']);
   }
+  await privateRun(p);
   await p.goto(site.url);
   await el('openDictionary').click();
   await el('rememberHistory').uncheck();

@@ -7,7 +7,7 @@ import {join} from 'node:path';
 import {chromium,webkit,devices} from 'playwright';
 import {wordErrors,normalizeWords} from '../web/wer.js';
 import {examples} from '../web/examples.js';
-import {localWeights,waitForResult,testSite} from './browser-helpers.mjs';
+import {localWeights,waitForResult,testSite,privateRun} from './browser-helpers.mjs';
 
 const remote=process.argv.includes('--public');
 const smoke=process.argv.includes('--smoke');
@@ -112,6 +112,7 @@ try{
   page.on('pageerror',e=>issues.push(e.message));
   page.on('console',m=>{if(m.type()==='error')console.log('Console',m.text().slice(0,200));});
   if(!remote)await localWeights(page);
+  await privateRun(page);
   await page.goto(site.url);
   await el('modelStatus').filter({hasText:/МБ|MB/}).waitFor();
   assert.equal(await page.locator('html').getAttribute('lang'),'ru');

@@ -1,4 +1,4 @@
-import {languageName,mb,showExample,finishStartup} from './landing.js';
+import {languageName,mb,showExample,finishStartup,analytics} from './landing.js';
 import { showResult } from './display.js';
 import { recordVoice } from './microphone.js';
 import { liveTranscript } from './live-transcript.js';
@@ -544,10 +544,12 @@ function previewReplacement(file) {
   };
 }
 
-async function recognize(file, signal, {finish:finishLive, previous}) {
+async function recognize(file, signal, {finish:finishLive, previous, input, liveMetrics}) {
   let restore, recognized, voiceProgress, playback, beforeLabels;
   // An uploaded file with the same name or bytes is still a user recording.
   const demo = !file || previous?.demo === true;
+  const inputKind = previous?.input ?? input ?? (demo ? 'demo' : 'picker');
+  const report = liveMetrics ?? analytics?.start(inputKind, Boolean(previous));
   const pass = {previous, words:0, phase:previous ? strings.improving : strings.transcribing};
   if (previous) {
     quality.suspend();
@@ -596,7 +598,7 @@ async function recognize(file, signal, {finish:finishLive, previous}) {
         if (data.type === 'transcribed') {
           recognized = data;
           finishText(data);
-          if (pass.words) quality.ready(file,segments,data,playback,demo);
+          if (pass.words) quality.ready(file,segments,data,playback,demo,inputKind);
           voiceStatus(voiceProgress, data.duration);
           return;
         }
@@ -612,6 +614,7 @@ async function recognize(file, signal, {finish:finishLive, previous}) {
     if (previous) {
       signal.throwIfAborted();
       quality.improved(result);
+      report?.('completed', result);
       return;
     }
     if (result.text) {
@@ -622,8 +625,11 @@ async function recognize(file, signal, {finish:finishLive, previous}) {
         $('notice').hidden = false;
       }
     }
+    report?.('completed', result);
   } catch (error) {
     const stopped = error.name === 'AbortError';
+    if (stopped && recognized) report?.('completed', recognized);
+    else report?.(stopped ? 'cancelled' : 'failed');
     if (previous) {
       showSummary(previous.stats,previous.parts);
       if (!stopped) {
@@ -685,11 +691,12 @@ $('record').onclick = async () => {
   language.disabled=backend.disabled=true;
   const controller=new AbortController();
   const missing=takeMissing();
-  let finish,prime;
+  let finish,prime,liveMetrics;
   const finished=recordVoice(controller.signal,languageName(language.value),audio=>{
     clearTimeout(prime);
     clearTimeout(idleTimer);
     $('liveText').lang=locale(language.value);
+    liveMetrics=analytics?.start('microphone');
     const live=liveTranscript(recognizer(),audio,{signal:controller.signal,...quality.options()},
       error=>message(error)===strings.network);
     finish=live.finish;
@@ -706,6 +713,7 @@ $('record').onclick = async () => {
   microphone=null;
   language.disabled=backend.disabled=false;
   if (!take || controller.signal.aborted) {
+    liveMetrics?.(controller.signal.aborted ? 'cancelled' : 'failed');
     controller.abort();
     releaseWhenIdle();
     refreshModel();
@@ -714,7 +722,7 @@ $('record').onclick = async () => {
     return;
   }
   recordedFile=take.file;
-  transcribe(take.file,{controller,finish});
+  transcribe(take.file,{controller,finish,input:'microphone',liveMetrics});
   if (take.warning) {
     $('notice').textContent=take.warning;
     $('notice').hidden=false;
@@ -793,7 +801,7 @@ window.addEventListener('drop', event => {
 function openDrop(files) {
   if (files.length === 1) {
     if (files[0].size && !preloading) preload('drag');
-    transcribe(files[0]);
+    transcribe(files[0],{input:'drop'});
   } else {
     const alert = $($('result').hidden ? 'problem' : 'notice');
     alert.textContent = strings.dropOne;

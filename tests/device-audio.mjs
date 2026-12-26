@@ -5,7 +5,7 @@ import {mkdir,mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {chromium} from 'playwright';
-import {twoReaders,waitForResult,testSite} from './browser-helpers.mjs';
+import {twoReaders,waitForResult,testSite,privateRun} from './browser-helpers.mjs';
 
 const title='Instant STT test reader '+process.pid;
 const dir=await mkdtemp(join(tmpdir(),'instant-stt-share-'));
@@ -57,6 +57,7 @@ try {
       return window.shared;
     };
   });
+  await privateRun(p);
   await p.goto(site.url);
   const el=id=>p.locator('#'+id);
   if(process.argv.includes('--warm')){

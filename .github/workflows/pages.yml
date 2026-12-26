@@ -38,9 +38,15 @@ jobs:
           npm test
           node tests/browser.mjs --smoke
           node tests/model-selection.mjs
+          node tests/analytics-browser.mjs
           python3 scripts/package-site.py
           cp target/downloads/* dist/
           echo "$GITHUB_SHA" > dist/revision.txt
+      - name: Enable metrics only on the published demo
+        if: github.repository == 'pfrankov/instant-stt' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          POSTHOG_PROJECT_TOKEN: ${{ vars.POSTHOG_PROJECT_TOKEN }}
+        run: node scripts/pages-analytics.mjs
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:

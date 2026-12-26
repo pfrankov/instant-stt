@@ -527,10 +527,10 @@ export function initQuality({replace,refine,alternatives,score}) {
       render();
     } else refine(recording);
   };
-  function ready(file,parts,stats,audio=file,demo=false) {
+  function ready(file,parts,stats,audio=file,demo=false,input) {
     locked=true;
     splitting=new Intl.Segmenter(locale(language()),{granularity:'word'});
-    recording={file,audio,stats,demo,...completeWords(parts,file,demo)};
+    recording={file,audio,stats,demo,input,...completeWords(parts,file,demo)};
     if (recording.parts!==parts) replace({parts:recording.parts});
     original=null;
     after=0;
