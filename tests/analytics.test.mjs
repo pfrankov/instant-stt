@@ -25,6 +25,7 @@ function harness({href = root, key = token, nav = {}, send, store = new Map()} =
     },
     fetch:send ?? (async (url, options) => {
       events.push({url, options, ...JSON.parse(options.body)});
+      return {ok:true};
     })
   };
   const reporter = initAnalytics(win,['en','ru','sr_latn'],'en');
@@ -112,4 +113,84 @@ test('opt-out, offline use, global privacy signals and network failures', () => 
   for (const send of [()=>{throw Error('blocked')},async()=>{throw Error('blocked')}]) {
     assert.doesNotThrow(()=>harness({send}).reporter.start('demo')('failed'));
   }
+});
+
+const campaign = 'utm_source=x&utm_medium=social&utm_campaign=instant_stt_launch';
+const fromPost = post => root+'?'+campaign+'&utm_content='+post;
+test('only the two X launch links label the entire visit, including the initial run and its outcome', async () => {
+  const store = new Map();
+  for (const post of ['zero_bytes','read_this_mono']) {
+    const href = fromPost(post)+'&utm_term=PRIVATE&extra=PRIVATE#PRIVATE';
+    const {reporter,events,handlers} = harness({href,store});
+    handlers.click({isTrusted:true,target:{closest:()=>({id:'browse',dataset:{}})}});
+    reporter.start('demo')('completed',{duration:3600,computeMs:2630,backend:'WebGPU'});
+    reporter.start('demo',true)('completed',{duration:3600,computeMs:4129,backend:'WebGPU'});
+    reporter.start('picker')('failed');
+    for (const {properties:p} of events) {
+      assert.equal(p.traffic_source,'x');
+      assert.equal(p.utm_source,'x');
+      assert.equal(p.utm_medium,'social');
+      assert.equal(p.utm_campaign,'instant_stt_launch');
+      assert.equal(p.utm_content,post);
+      assert.equal(p.$current_url,root);
+    }
+    assert.doesNotMatch(JSON.stringify(events),/PRIVATE|utm_term/);
+    assert.deepEqual(events.filter(e=>e.properties.first_for_post).map(e=>e.event),
+      ['$pageview','transcription_started','transcription_completed']);
+    await Promise.resolve();
+    store.delete('instant-stt.metrics-visit'); // A fresh tab in the same browser.
+    const again=harness({href,store});
+    again.reporter.start('microphone')('completed',{duration:12,computeMs:260,backend:'CPU'});
+    assert.notEqual(again.events[0].distinct_id,events[0].distinct_id);
+    assert.ok(again.events.every(e=>!e.properties.first_for_post));
+  }
+  const link=fromPost('read_this_mono');
+  for (const href of [root,root+'?utm_content=zero_bytes',fromPost('PRIVATE'),
+    link+'&utm_source=PRIVATE',link+'&utm_content=zero_bytes',link+'&utm_medium=social',
+    link.replace('social','email'),link.replace('source=x','source=github'),
+    link.replace('instant_stt_launch','PRIVATE')]) {
+    const {events}=harness({href,store});
+    assert.doesNotMatch(JSON.stringify(events),/utm_|first_for_post|PRIVATE/);
+  }
+});
+
+test('an X post counts the first attempt even if cancelled, and the first success separately', async () => {
+  const href=fromPost('zero_bytes'), store=new Map();
+  const {reporter,events,toggle}=harness({href,store});
+  reporter.start('demo')('cancelled');
+  reporter.start('picker')('failed');
+  reporter.start('drop')('completed',{duration:25,computeMs:50,backend:'CPU'});
+  const first=events.filter(e=>e.properties.first_for_post);
+  assert.deepEqual(first.map(e=>e.event),['$pageview','transcription_started','transcription_completed']);
+  assert.equal(first[1].properties.input,'demo');
+  assert.equal(first[2].properties.input,'drop');
+  toggle.checked=false;
+  toggle.onchange();
+  await Promise.resolve();
+  assert.deepEqual([...store.keys()],['instant-stt.metrics-disabled']);
+  for (const nav of [{globalPrivacyControl:true},{doNotTrack:'1'},{onLine:false}]) {
+    const privateStore=new Map();
+    const h=harness({href,nav,store:privateStore});
+    h.reporter.start('demo')?.('cancelled');
+    assert.equal(h.events.length,0);
+    assert.equal(privateStore.size,0);
+  }
+});
+
+test('failed ingestion does not consume a post milestone, even when a toggle changes in flight', async () => {
+  const href=fromPost('read_this_mono');
+  for (const send of [()=>{throw Error('blocked')},async()=>{throw Error('blocked')},async()=>({ok:false})]) {
+    const store=new Map();
+    harness({href,store,send});
+    await Promise.resolve();
+    assert.equal(harness({href,store}).events[0].properties.first_for_post,true);
+  }
+  const store=new Map();
+  let done;
+  const {toggle}=harness({href,store,send:()=>new Promise(resolve=>{done=resolve})});
+  toggle.checked=false;
+  toggle.onchange();
+  done({ok:true});
+  await Promise.resolve();
+  assert.deepEqual([...store.keys()],['instant-stt.metrics-disabled']);
 });

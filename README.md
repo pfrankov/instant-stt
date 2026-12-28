@@ -50,7 +50,9 @@ The GitHub Pages app sends a small set of usage events to PostHog EU. Open **Mod
 
 The reports count page views, referring sites by category, selected controls and transcription starts, completions, cancellations and failures. They distinguish recording and UI languages, device class, input method, initial and improved passes, CPU or WebGPU, audio length range and processing speed. Speed uses the same active model time as the on-screen multiplier. A random tab ID groups events within a visit. Counts of distinct visits are estimates of usage, not an exact count of people.
 
-[The event sender](web/analytics.js) uses an allowlist. It sends no audio, file names, transcripts, search queries, dictionary entries, raw keystrokes, referring URLs or URL parameters. Session replay, person profiles and geography enrichment are disabled. The PostHog project discards client IP addresses.
+[The event sender](web/analytics.js) accepts only known labels. For the two X launch links it records `utm_source=x`, `utm_medium=social`, `utm_campaign=instant_stt_launch` and `utm_content` of `zero_bytes` or `read_this_mono`. It never sends the query string, other parameters, referring URLs, audio, file names, transcripts, search queries, dictionary entries or raw keystrokes. Session replay, person profiles and geography enrichment are disabled. The PostHog project discards client IP addresses.
+
+The X report counts browsers per post. Each browser stores three yes/no flags per post in local storage for the first visit, initial transcription start and first successful completion. These events carry `first_for_post=true`. A cancelled attempt counts as a start. Repeats and **Improve** do not add conversions. Turning off statistics clears the flags. Separate devices, private browsing and clearing storage can count a person again. The reports exclude automated tests.
 
 ## Run locally
 

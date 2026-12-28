@@ -54,10 +54,14 @@ try {
     assert.equal(total(name).length,count,name);
     return total(name).at(-1).properties;
   };
-  await page.goto(app+'?utm_source=twitter&user=PRIVATE#PRIVATE',{referer:'https://t.co/PRIVATE'});
+  const link=app+'?utm_source=x&utm_medium=social&utm_campaign=instant_stt_launch&utm_content=';
+  await page.goto(link+'zero_bytes&utm_term=PRIVATE&user=PRIVATE#PRIVATE',{referer:'https://t.co/PRIVATE'});
   await el('modelStatus').filter({hasText:/MB|saved/}).waitFor({timeout:30000});
   await el('usageMetrics').waitFor({state:'attached'});
-  assert.equal((await arrived('$pageview',1)).traffic_source,'x');
+  const view=await arrived('$pageview',1);
+  assert.equal(view.traffic_source,'x');
+  assert.equal(view.first_for_post,true);
+  assert.equal(view.utm_content,'zero_bytes');
   // Native keyboard selection emits trusted change events. A script calling
   // selectOption() must not be mistaken for a visitor choosing a language.
   await el('backend').press('c');
@@ -76,6 +80,7 @@ try {
   assert.equal(result.input,'picker');
   assert.equal(result.recording_language,'ru');
   assert.equal(result.backend,'CPU');
+  assert.equal(result.first_for_post,true);
   assert.ok(result.speed_x>0);
   await el('improve').click();
   await page.locator('#improve[data-mode="undo"]').waitFor({timeout:60000});
@@ -99,6 +104,32 @@ try {
   await el('stop').click();
   assert.equal((await arrived('transcription_cancelled',1)).input,'demo');
   await el('again').click();
+  assert.deepEqual(events.filter(e=>e.properties.first_for_post).map(e=>e.event),
+    ['$pageview','transcription_started','transcription_completed']);
+  assert.ok(events.every(e=>e.properties.utm_content==='zero_bytes'));
+  // A new campaign landing must be independent even within the same tab.
+  await page.goto(link+'read_this_mono');
+  const second=await arrived('$pageview',2);
+  assert.equal(second.utm_content,'read_this_mono');
+  assert.equal(second.first_for_post,true);
+  await el('modelStatus').filter({hasText:/MB|saved/}).waitFor();
+  await el('example').click();
+  await el('stop').click();
+  assert.equal((await arrived('transcription_cancelled',2)).utm_content,'read_this_mono');
+  assert.equal(total('transcription_started').at(-1).properties.first_for_post,true);
+  await el('again').click();
+  await page.reload();
+  assert.equal((await arrived('$pageview',3)).first_for_post,undefined);
+  // The first pageview of zero_bytes was deliberately blocked. A new visit must
+  // still be able to record it, without crediting the same transcription twice.
+  await page.goto(link+'zero_bytes');
+  assert.equal((await arrived('$pageview',4)).first_for_post,true);
+  await el('modelStatus').filter({hasText:/MB|saved/}).waitFor();
+  await el('example').click();
+  await el('stop').click();
+  assert.equal((await arrived('transcription_cancelled',3)).utm_content,'zero_bytes');
+  assert.equal(total('transcription_started').at(-1).properties.first_for_post,undefined);
+  await el('again').click();
   await page.locator('footer summary').click();
   await el('usageMetrics').uncheck();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
@@ -110,16 +141,21 @@ try {
   assert.equal(new Set(events.map(e=>e.distinct_id)).size,1);
   assert.deepEqual(total('setting_changed').sort((a,b)=>a.timestamp.localeCompare(b.timestamp))
     .map(e=>e.properties.recording_language),['en',nextLanguage,'ru']);
-  assert.equal(total('transcription_started').length,5);
+  assert.equal(total('transcription_started').length,7);
   assert.equal(total('button_clicked').filter(x=>x.properties.button==='openDictionary').length,1);
   assert.ok(total('button_clicked').some(x=>x.properties.button==='undo_improve'));
   assert.ok(total('button_clicked').some(x=>x.properties.button==='save'));
   const allowed=new Set(['$process_person_profile','$geoip_disable','$current_url','$host','$pathname',
+    'utm_source','utm_medium','utm_campaign','utm_content','first_for_post',
     'traffic_source','is_test','ui_language','device_type','recording_language','processing_mode',
     '$session_id','button','setting','input','pass','audio_length','speed_x','backend']);
   for (const e of events) {
     assert.deepEqual(Object.keys(e).sort(),['api_key','distinct_id','event','properties','timestamp']);
     assert.ok(Object.keys(e.properties).every(k=>allowed.has(k)));
+    assert.equal(e.properties.utm_campaign,'instant_stt_launch');
+    assert.equal(e.properties.utm_source,'x');
+    assert.equal(e.properties.utm_medium,'social');
+    assert.equal(e.properties.is_test,true);
   }
   assert.doesNotMatch(JSON.stringify(events),/PRIVATE|полчаса|деревне|error message/i);
   assert.deepEqual(issues,[]);

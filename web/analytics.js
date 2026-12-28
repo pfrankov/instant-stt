@@ -7,6 +7,41 @@ const site = 'https://pfrankov.github.io/instant-stt/';
 const endpoint = 'https://eu.i.posthog.com/i/v0/e/';
 const optOut = 'instant-stt.metrics-disabled';
 const visitKey = 'instant-stt.metrics-visit';
+const launch = {utm_source:'x', utm_medium:'social', utm_campaign:'instant_stt_launch'};
+const posts = ['zero_bytes', 'read_this_mono'];
+const progressKey = post => 'instant-stt.metrics-launch.' + post;
+
+// Reconstruct trusted labels. Never forward a URL, extra fields or ambiguous tags.
+function launchPost(params) {
+  const content = params.getAll('utm_content');
+  if (content.length !== 1 || !posts.includes(content[0])) return;
+  for (const [name, value] of Object.entries(launch)) {
+    const values = params.getAll(name);
+    if (values.length !== 1 || values[0] !== value) return;
+  }
+  return content[0];
+}
+
+// Each browser remembers three yes/no milestones per post. No visitor ID is
+// stored across tabs. Only acknowledge a milestone after successful delivery.
+function progress(win, post) {
+  const key = progressKey(post);
+  let claimed = 0;
+  function read() {
+    try { return Number(win.localStorage.getItem(key)) & 7; } catch { return 0; }
+  }
+  return (event, pass) => {
+    if (pass === 'improve') return;
+    const bit = event === '$pageview' ? 1 : event === 'transcription_started' ? 2 :
+      event === 'transcription_completed' ? 4 : 0;
+    if (!bit || ((claimed | read()) & bit)) return;
+    claimed |= bit;
+    return ok => {
+      if (!ok) { claimed &= ~bit; return; }
+      try { win.localStorage.setItem(key, String(read() | bit)); } catch { /* This page only. */ }
+    };
+  };
+}
 const buttons = new Set([
   'browse', 'record', 'example', 'prepare', 'forget', 'openDictionary', 'saveDictionary',
   'pauseRecording', 'deviceAudio', 'finishRecording', 'cancelRecording', 'saveRecording',
@@ -23,8 +58,7 @@ const referrals = {
   bluesky:['bsky.app'], threads:['threads.net','threads.com'], vk:['vk.com','vk.ru']
 };
 
-// Drop unknown domains, usernames, passwords, paths and query strings. Only
-// explicitly known utm_source labels can override the referring site.
+// Only explicitly known utm_source labels can override the referring site.
 export function trafficSource(url, referrer) {
   const tag = url.searchParams.get('utm_source')?.toLowerCase();
   if (tag === 'twitter') return 'x';
@@ -67,30 +101,38 @@ export function initAnalytics(win, languages, ui) {
   const toggle = document.getElementById('usageMetrics');
   const language = document.getElementById('language');
   const mode = document.getElementById('backend');
+  const post = launchPost(url.searchParams);
   const common = {
     $process_person_profile:false, $geoip_disable:true, $current_url:site,
     $host:url.hostname, $pathname:'/instant-stt/', traffic_source:trafficSource(url, document.referrer),
+    ...(post && {...launch, utm_content:post}),
     is_test:navigator.webdriver === true, ui_language:ui === 'ru' ? 'ru' : 'en',
     device_type:handheld(navigator) ? 'mobile' : 'desktop'
   };
   const blocked = navigator.doNotTrack === '1' || navigator.globalPrivacyControl === true;
   let enabled = !blocked;
   try { enabled &&= win.localStorage.getItem(optOut) !== '1'; } catch { /* Optional storage. */ }
-  let id, pending = 0;
+  let id, milestone, pending = 0;
   function send(event, props) {
     if (!enabled || navigator.onLine === false || pending >= 12) return;
+    let acknowledge;
     try {
       id ??= visit(win);
+      acknowledge = milestone?.(event, props.pass);
+      const owner = id;
       const body = JSON.stringify({api_key:token, event, distinct_id:id, timestamp:new Date().toISOString(),
-        properties:{...common, ...props, $session_id:id}});
+        properties:{...common, ...props, $session_id:id, ...(acknowledge && {first_for_post:true})}});
       const request = win.fetch(endpoint, {
         method:'POST', credentials:'omit', referrerPolicy:'no-referrer', redirect:'error',
         headers:{'Content-Type':'application/json'}, body, keepalive:true, priority:'low',
         signal:AbortSignal.timeout(5000)
       });
       pending++;
-      request.then(() => pending--, () => pending--);
-    } catch { /* Blocking analytics must never interrupt local transcription. */ }
+      request.then(response => {
+        pending--;
+        if (owner === id) acknowledge?.(response.ok);
+      }, () => { pending--; acknowledge?.(false); });
+    } catch { acknowledge?.(false); }
   }
   function selection() {
     return {
@@ -100,10 +142,13 @@ export function initAnalytics(win, languages, ui) {
   }
   function setEnabled(value) {
     toggle.checked = enabled = value && !blocked;
-    if (enabled) send('$pageview', selection());
-    else {
-      id = undefined;
+    if (enabled) {
+      if (post) milestone = progress(win, post);
+      send('$pageview', selection());
+    } else {
+      id = milestone = undefined;
       try { win.sessionStorage.removeItem(visitKey); } catch { /* Optional storage. */ }
+      try { for (const key of posts) win.localStorage.removeItem(progressKey(key)); } catch { /* Optional storage. */ }
     }
   }
   toggle.disabled = blocked;
