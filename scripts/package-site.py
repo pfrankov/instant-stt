@@ -21,9 +21,14 @@ def package(directory, name, sources, output, timestamp):
         raise ValueError(f'Missing shared TinyASR checkpoint in {directory}')
 
     html = Path('target', name + '.html')
-    bundled = b'id="asset-giga/worker.js"' in html.read_bytes()
+    document = html.read_bytes()
+    bundled = b'id="asset-giga/worker.js"' in document
     if bundled != large:
         raise ValueError(f'Incorrect bundled worker in {html}')
+    for notice in ('LICENSE', 'NOTICE.md'):
+        source = Path(notice).read_bytes()
+        if (root / notice).read_bytes() != source or source not in document:
+            raise ValueError(f'{notice} is missing or stale in {name}')
     shutil.copyfile(html, output / html.name)
     archive = output / (name + '.zip')
     # Ship the editable sources and exactly one site's assets. The regular

@@ -1,6 +1,7 @@
 # Sources and licensing
 
-instant-stt is distributed under [GPL-3.0-or-later](LICENSE), without warranty.
+instant-stt is distributed under the [Apache License 2.0](LICENSE).
+Third-party models, data and other components retain the terms listed below.
 This is an independent application derived from [Pavel Frankov's original browser app and multilingual engine](https://github.com/pfrankov/tinyasr-gpu/tree/2c09164fa82a1f4d982386d607ae66af60fe6073).
 The modified sources are available at [pfrankov/instant-stt](https://github.com/pfrankov/instant-stt).
 
@@ -50,11 +51,17 @@ SOFTWARE.
 ## TinyASR multilingual speech models
 
 The Rust and WebAssembly engines use the Zipformer2 and Zapformer checkpoints
-from [dkaraush/tinyasr](https://github.com/dkaraush/tinyasr/tree/fe093cb214523821999dc66caca0a5ba0d87c07e).
-The [upstream license](https://github.com/dkaraush/tinyasr/blob/fe093cb214523821999dc66caca0a5ba0d87c07e/README.md#license)
-covers the code and model files under GPL-3.0-or-later. The automatic and
+from [dkaraush/tinyasr](https://github.com/dkaraush/tinyasr/tree/ded454fb883c967cbb970a866170ada4b7f85fc9).
+The [upstream license](https://github.com/dkaraush/tinyasr/blob/ded454fb883c967cbb970a866170ada4b7f85fc9/README.md#license)
+covers the library and the files in its models directory under Apache 2.0. The automatic and
 Lite sites distribute an unchanged copy of `en-ru-uk.tzf.gz` under a
 content-addressed filename. The browser requests this file on demand.
+
+TinyASR was trained primarily on [YODAS v3](https://huggingface.co/datasets/espnet/yodas3)
+by ESPnet ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)).
+See the dataset card for individual recording credits. [kotib.ai](https://kotib.ai/)
+contributed data collection and evaluation for the Uzbek model. Upstream uses
+[Silero VAD](https://github.com/snakers4/silero-vad) under MIT.
 
 On 2026-12-16 we adapted the [filter bank](https://github.com/dkaraush/tinyasr/blob/fe093cb214523821999dc66caca0a5ba0d87c07e/src/fbank.rs)
 for four-frame SIMD processing. The checkpoint parser, language masking,

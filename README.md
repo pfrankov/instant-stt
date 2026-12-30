@@ -44,6 +44,11 @@ Both speaker models come from the same site as the app. If a transfer is interru
 
 **WAV, MP3, M4A, FLAC, Ogg Opus, MP4 and MOV** are supported. For MP4 and MOV, use AAC audio. Microphone access requires a secure origin and permission from the browser.
 
+## License
+
+The app and its TinyASR engine use the [Apache License 2.0](LICENSE).
+See [third-party licenses and credits](NOTICE.md) for the model weights, word lists, recordings and fonts.
+
 ## Usage statistics on the public demo
 
 The GitHub Pages app sends a small set of usage events to PostHog EU. Open **Models & privacy** in the footer to turn off **Share usage statistics**. The app also respects Global Privacy Control and Do Not Track. The portable HTML files, local builds and self-hosted copies do not send usage events.
