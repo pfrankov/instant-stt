@@ -221,7 +221,30 @@ impl Conv2 {
     }
 }
 
+#[cfg(feature = "tiny")]
+pub(crate) struct Punctuation(tinyasr::tpnc::Tpnc);
+
+#[cfg(feature = "tiny")]
+impl Punctuation {
+    pub(crate) fn load(data: &[u8]) -> Result<Self, &'static str> {
+        tinyasr::tpnc::Tpnc::from_bytes(data).map(Self)
+    }
+
+    pub(crate) fn restore(&self, text: &str, end_of_utterance: bool) -> String {
+        if text.is_empty() {
+            return text.to_owned();
+        }
+        let opts = tinyasr::tpnc::TpncOptions {
+            is_eou: end_of_utterance.then_some(true),
+            ..Default::default()
+        };
+        self.0.restore_text(text, opts)
+    }
+}
+
 pub struct Decoder {
+    #[cfg(feature = "tiny")]
+    punctuation: Option<Vec<u8>>,
     hint_locale: &'static str,
     pub(crate) hints: context::Context,
     pub(crate) beam: Beam,
@@ -340,6 +363,8 @@ impl Decoder {
             .map(|v| Box::new(v.as_chunks::<D>().0[language.slot]));
         let logits = Matrix::load(&mut t, "joiner.output_linear").select(&ids);
         Self {
+            #[cfg(feature = "tiny")]
+            punctuation: None,
             hint_locale,
             hints: context::Context::default(),
             beam: Beam::Greedy,
@@ -355,6 +380,35 @@ impl Decoder {
             durations: t
                 .contains_key("joiner.duration_linear.weight")
                 .then(|| Matrix::load(&mut t, "joiner.duration_linear")),
+        }
+    }
+
+    #[cfg(feature = "tiny")]
+    pub(crate) fn attach_pnc(&mut self, data: Option<&[u8]>) {
+        self.punctuation = data.map(<[u8]>::to_vec);
+    }
+
+    #[cfg(feature = "tiny")]
+    pub(crate) fn copy_pnc(&self) -> Option<Vec<u8>> {
+        self.punctuation.clone()
+    }
+
+    #[cfg(feature = "tiny")]
+    pub(crate) fn discard_pnc(&mut self) {
+        self.punctuation = None;
+    }
+
+    #[cfg(feature = "tiny")]
+    pub(crate) fn take_pnc(&mut self) -> Result<Option<Punctuation>, &'static str> {
+        let Some(data) = self.punctuation.take() else {
+            return Ok(None);
+        };
+        match Punctuation::load(&data) {
+            Ok(model) => Ok(Some(model)),
+            Err(error) => {
+                self.punctuation = Some(data);
+                Err(error)
+            }
         }
     }
 
@@ -555,6 +609,8 @@ mod tests {
             bias: vec![0.; rows],
         };
         Decoder {
+            #[cfg(feature = "tiny")]
+            punctuation: None,
             hint_locale: "ru",
             hints: Default::default(),
             beam: Beam::Greedy,

@@ -11,11 +11,13 @@ crate-type = ["cdylib", "rlib"]
 
 [features]
 default = ["gpu", "tiny", "giga"]
-tiny = []
+tiny = ["dep:tinyasr"]
 giga = []
 gpu = ["dep:wgpu", "dep:bytemuck", "dep:futures-channel", "dep:gloo-timers", "dep:futures-util"]
 
 [dependencies]
+# Use the official embedded TZF8 punctuation/capitalization implementation.
+tinyasr = { version = "=0.2.0", optional = true }
 wgpu = { version = "31.0", optional = true, default-features = false, features = ["std", "wgsl", "vulkan", "metal", "dx12", "webgpu"] }
 bytemuck = { version = "1.25", optional = true }
 futures-channel = { version = "0.3", optional = true }

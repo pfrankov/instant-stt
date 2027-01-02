@@ -212,6 +212,26 @@ impl TokenDecoder {
         self.model.configure(dictionary, beam).map_err(JsError::new)
     }
 
+    // A formatter worker needs only the embedded punctuation section,
+    // not the acoustic weights or the decoder.
+    #[cfg(feature = "tiny")]
+    pub fn copy_pnc(&self) -> Option<Vec<u8>> {
+        self.model.copy_pnc()
+    }
+
+    #[cfg(feature = "tiny")]
+    pub fn discard_pnc(&mut self) {
+        self.model.discard_pnc();
+    }
+
+    // Move the formatter to its own handle. While a GPU batch has the
+    // encoder and decoder borrowed, the previous batch's text can still
+    // be formatted without a recursive WASM borrow or another model copy.
+    #[cfg(feature = "tiny")]
+    pub fn take_pnc(&mut self) -> Result<Option<Punctuator>, JsError> {
+        self.model.take_pnc().map(|model| model.map(Punctuator)).map_err(JsError::new)
+    }
+
     pub fn decode(&mut self, encoded: Encoding) -> Result<String, JsError> {
         if encoded.projection.is_empty() {
             self.frames.clear();
@@ -280,6 +300,22 @@ impl TokenDecoder {
                 gap,
             })
             .collect())
+    }
+}
+
+#[cfg(feature = "tiny")]
+#[wasm_bindgen]
+pub struct Punctuator(crate::decoder::Punctuation);
+
+#[cfg(feature = "tiny")]
+#[wasm_bindgen]
+impl Punctuator {
+    pub fn load(data: &[u8]) -> Result<Punctuator, JsError> {
+        crate::decoder::Punctuation::load(data).map(Self).map_err(JsError::new)
+    }
+
+    pub fn restore(&self, text: &str, end_of_utterance: bool) -> String {
+        self.0.restore(text, end_of_utterance)
     }
 }
 

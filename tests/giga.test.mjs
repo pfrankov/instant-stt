@@ -32,7 +32,9 @@ test('each speech language is routed once, including Ukrainian from a shared sou
   assert.equal(selectModel(catalog,'RU',true).url,selectModel(catalog,'en',true).url);
   assert.deepEqual(selectModel(catalog,'uk',true).languages,['uk']);
   const tiny=selectModel(lite,'ru');
-  assert.equal(tiny.url,selectModel(lite,'EN').url);
+  assert.notEqual(tiny.url,selectModel(lite,'EN').url);
+  assert.equal(selectModel(lite,'EN').name,'en.tzf');
+  assert.equal(selectModel(lite,'en').archiveSize,35370459);
   assert.equal(tiny.url,selectModel(lite,'uk').url);
   assert.equal(tiny.archiveSize,33400935);
   assert.notEqual(tiny.url,selectModel(catalog,'ru',true).url);

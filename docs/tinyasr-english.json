@@ -1,0 +1,314 @@
+{
+  "date": "2027-01-02",
+  "hardware": "MacBook Pro, Apple M4 Pro, Chrome 159 WebGPU Metal",
+  "audio_sha256": "568fa0866d6d2ba24a9a27ca7b8b80f51b4dc1a8a4ce04ab6e3b20537f3378c0",
+  "reference_sha256": "1b132c29af994b9063d9c21fb806bf7da129112b0455550219d1e7f5883c5449",
+  "beam": 1,
+  "wordScores": true,
+  "acousticOnly": true,
+  "pnc": "Enabled for new English model; no personal dictionary, rank model or speaker analysis.",
+  "measurements": [
+    {
+      "round": 0,
+      "model": "en-ru-uk.tzf",
+      "sha256": "78ab8bfdf294829dcc804ec9403283bb9ce4e69483ea59812c49ea5934b7ee69",
+      "rows": [
+        {
+          "warm": false,
+          "errors": 440,
+          "words": 9315,
+          "wer": 4.723564,
+          "duration": 3600,
+          "computeMs": 3598.1,
+          "elapsedMs": 4596.5,
+          "totalMs": 5010.3,
+          "rtfx": 1000.528,
+          "firstMs": 464.7,
+          "segments": 242
+        },
+        {
+          "warm": true,
+          "errors": 440,
+          "words": 9315,
+          "wer": 4.723564,
+          "duration": 3600,
+          "computeMs": 3670.9,
+          "elapsedMs": 4671.5,
+          "totalMs": 4678.9,
+          "rtfx": 980.686,
+          "firstMs": 50.1,
+          "segments": 242
+        }
+      ]
+    },
+    {
+      "round": 0,
+      "model": "en.tzf",
+      "sha256": "23bdcaa1fa8d67162e9445edf5940ab615dd761c69729337292efb5453e732bb",
+      "rows": [
+        {
+          "warm": false,
+          "errors": 209,
+          "words": 9315,
+          "wer": 2.243693,
+          "duration": 3600,
+          "computeMs": 7951,
+          "elapsedMs": 8975,
+          "totalMs": 9379.1,
+          "rtfx": 452.773,
+          "firstMs": 473.2,
+          "segments": 242
+        },
+        {
+          "warm": true,
+          "errors": 209,
+          "words": 9315,
+          "wer": 2.243693,
+          "duration": 3600,
+          "computeMs": 7692,
+          "elapsedMs": 8726.8,
+          "totalMs": 8734,
+          "rtfx": 468.019,
+          "firstMs": 70,
+          "segments": 242
+        }
+      ]
+    },
+    {
+      "round": 1,
+      "model": "en.tzf",
+      "sha256": "23bdcaa1fa8d67162e9445edf5940ab615dd761c69729337292efb5453e732bb",
+      "rows": [
+        {
+          "warm": false,
+          "errors": 209,
+          "words": 9315,
+          "wer": 2.243693,
+          "duration": 3600,
+          "computeMs": 7861.3,
+          "elapsedMs": 8902.4,
+          "totalMs": 9092.7,
+          "rtfx": 457.939,
+          "firstMs": 267.3,
+          "segments": 242
+        },
+        {
+          "warm": true,
+          "errors": 209,
+          "words": 9315,
+          "wer": 2.243693,
+          "duration": 3600,
+          "computeMs": 7937.8,
+          "elapsedMs": 8985,
+          "totalMs": 8992.4,
+          "rtfx": 453.526,
+          "firstMs": 67.6,
+          "segments": 242
+        }
+      ]
+    },
+    {
+      "round": 1,
+      "model": "en-ru-uk.tzf",
+      "sha256": "78ab8bfdf294829dcc804ec9403283bb9ce4e69483ea59812c49ea5934b7ee69",
+      "rows": [
+        {
+          "warm": false,
+          "errors": 440,
+          "words": 9315,
+          "wer": 4.723564,
+          "duration": 3600,
+          "computeMs": 3597.8,
+          "elapsedMs": 4637.9,
+          "totalMs": 4795.7,
+          "rtfx": 1000.612,
+          "firstMs": 192.7,
+          "segments": 242
+        },
+        {
+          "warm": true,
+          "errors": 440,
+          "words": 9315,
+          "wer": 4.723564,
+          "duration": 3600,
+          "computeMs": 3516.3,
+          "elapsedMs": 4561.4,
+          "totalMs": 4568.9,
+          "rtfx": 1023.803,
+          "firstMs": 44.6,
+          "segments": 242
+        }
+      ]
+    },
+    {
+      "round": 2,
+      "model": "en-ru-uk.tzf",
+      "sha256": "78ab8bfdf294829dcc804ec9403283bb9ce4e69483ea59812c49ea5934b7ee69",
+      "rows": [
+        {
+          "warm": false,
+          "errors": 440,
+          "words": 9315,
+          "wer": 4.723564,
+          "duration": 3600,
+          "computeMs": 3610.4,
+          "elapsedMs": 4657.8,
+          "totalMs": 4815,
+          "rtfx": 997.119,
+          "firstMs": 193.3,
+          "segments": 242
+        },
+        {
+          "warm": true,
+          "errors": 440,
+          "words": 9315,
+          "wer": 4.723564,
+          "duration": 3600,
+          "computeMs": 3516,
+          "elapsedMs": 4567.2,
+          "totalMs": 4575.2,
+          "rtfx": 1023.891,
+          "firstMs": 50.5,
+          "segments": 242
+        }
+      ]
+    },
+    {
+      "round": 2,
+      "model": "en.tzf",
+      "sha256": "23bdcaa1fa8d67162e9445edf5940ab615dd761c69729337292efb5453e732bb",
+      "rows": [
+        {
+          "warm": false,
+          "errors": 209,
+          "words": 9315,
+          "wer": 2.243693,
+          "duration": 3600,
+          "computeMs": 7953.6,
+          "elapsedMs": 9003.4,
+          "totalMs": 9198.6,
+          "rtfx": 452.625,
+          "firstMs": 256.2,
+          "segments": 242
+        },
+        {
+          "warm": true,
+          "errors": 209,
+          "words": 9315,
+          "wer": 2.243693,
+          "duration": 3600,
+          "computeMs": 7839.1,
+          "elapsedMs": 8887.5,
+          "totalMs": 8894.8,
+          "rtfx": 459.236,
+          "firstMs": 66,
+          "segments": 242
+        }
+      ]
+    }
+  ],
+  "diagnostic_pnc_disabled": {
+    "description": "Separate run with only the display formatting pass disabled; not production behavior.",
+    "measurements": [
+      {
+        "round": 0,
+        "model": "en.tzf",
+        "sha256": "23bdcaa1fa8d67162e9445edf5940ab615dd761c69729337292efb5453e732bb",
+        "rows": [
+          {
+            "warm": false,
+            "errors": 209,
+            "words": 9315,
+            "wer": 2.243693,
+            "duration": 3600,
+            "computeMs": 5701.5,
+            "elapsedMs": 6738.8,
+            "totalMs": 7199.8,
+            "rtfx": 631.413,
+            "firstMs": 519.7,
+            "segments": 242
+          },
+          {
+            "warm": true,
+            "errors": 209,
+            "words": 9315,
+            "wer": 2.243693,
+            "duration": 3600,
+            "computeMs": 5613.3,
+            "elapsedMs": 6657.7,
+            "totalMs": 6666.9,
+            "rtfx": 641.334,
+            "firstMs": 57.7,
+            "segments": 242
+          }
+        ]
+      },
+      {
+        "round": 1,
+        "model": "en.tzf",
+        "sha256": "23bdcaa1fa8d67162e9445edf5940ab615dd761c69729337292efb5453e732bb",
+        "rows": [
+          {
+            "warm": false,
+            "errors": 209,
+            "words": 9315,
+            "wer": 2.243693,
+            "duration": 3600,
+            "computeMs": 5686,
+            "elapsedMs": 6753.7,
+            "totalMs": 6949.9,
+            "rtfx": 633.134,
+            "firstMs": 237.1,
+            "segments": 242
+          },
+          {
+            "warm": true,
+            "errors": 209,
+            "words": 9315,
+            "wer": 2.243693,
+            "duration": 3600,
+            "computeMs": 5675.2,
+            "elapsedMs": 6723.2,
+            "totalMs": 6731,
+            "rtfx": 634.339,
+            "firstMs": 57.5,
+            "segments": 242
+          }
+        ]
+      },
+      {
+        "round": 2,
+        "model": "en.tzf",
+        "sha256": "23bdcaa1fa8d67162e9445edf5940ab615dd761c69729337292efb5453e732bb",
+        "rows": [
+          {
+            "warm": false,
+            "errors": 209,
+            "words": 9315,
+            "wer": 2.243693,
+            "duration": 3600,
+            "computeMs": 5602.4,
+            "elapsedMs": 6652.3,
+            "totalMs": 6850.1,
+            "rtfx": 642.582,
+            "firstMs": 245.6,
+            "segments": 242
+          },
+          {
+            "warm": true,
+            "errors": 209,
+            "words": 9315,
+            "wer": 2.243693,
+            "duration": 3600,
+            "computeMs": 5494.7,
+            "elapsedMs": 6541.6,
+            "totalMs": 6549.1,
+            "rtfx": 655.177,
+            "firstMs": 49.4,
+            "segments": 242
+          }
+        ]
+      }
+    ]
+  }
+}

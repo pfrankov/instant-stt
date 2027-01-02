@@ -51,11 +51,13 @@ SOFTWARE.
 ## TinyASR multilingual speech models
 
 The Rust and WebAssembly engines use the Zipformer2 and Zapformer checkpoints
-from [dkaraush/tinyasr](https://github.com/dkaraush/tinyasr/tree/ded454fb883c967cbb970a866170ada4b7f85fc9).
-The [upstream license](https://github.com/dkaraush/tinyasr/blob/ded454fb883c967cbb970a866170ada4b7f85fc9/README.md#license)
+from [dkaraush/tinyasr](https://github.com/dkaraush/tinyasr/tree/1aeee83863b9fd795a8b994965d379735dfdab67).
+The [upstream license](https://github.com/dkaraush/tinyasr/blob/1aeee83863b9fd795a8b994965d379735dfdab67/README.md#license)
 covers the library and the files in its models directory under Apache 2.0. The automatic and
-Lite sites distribute an unchanged copy of `en-ru-uk.tzf.gz` under a
-content-addressed filename. The browser requests this file on demand.
+Lite sites distribute unchanged copies of `en.tzf.gz` and `en-ru-uk.tzf.gz` under
+content-addressed filenames. The browser requests the selected file on demand.
+The embedded TZF8 punctuation/capitalization model uses the official `tinyasr`
+0.2.0 Rust crate under Apache 2.0.
 
 TinyASR was trained primarily on [YODAS v3](https://huggingface.co/datasets/espnet/yodas3)
 by ESPnet ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)).
@@ -204,3 +206,5 @@ SIL Open Font License 1.1, from
 [Fontsource Onest 5.3.2](https://www.npmjs.com/package/@fontsource-variable/onest/v/5.3.2).
 The website includes `fonts/OFL.txt` alongside the fonts. The standalone
 HTML includes the same notice.
+
+`tests/fixtures/en.opus` contains the first 12 seconds of the same public-domain English demonstration recording described above, copied without re-encoding for browser model smoke tests.

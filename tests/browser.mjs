@@ -20,10 +20,10 @@ if(benchmark && (offline || smoke))throw Error('Run --benchmark separately from 
 const evidence=process.env.EVIDENCE;
 const channel=process.env.CHROME_CHANNEL??'chrome';
 const site=await testSite({standalone:offline});
-const browser=channel==='webkit'?await webkit.launch():await chromium.launch({channel,args:['--mute-audio']});
+const browser=channel==='webkit'?await webkit.launch():await chromium.launch({...(process.env.CHROME_EXECUTABLE?{executablePath:process.env.CHROME_EXECUTABLE}:{channel}),args:['--mute-audio']});
 const issues=[],requests=[];
 const gpuModel=/\/models\/gigaam-v4-[a-f0-9]+\.bin/;
-const smallModel=/\/models\/en-ru-uk-[a-f0-9]+\.bin/;
+const smallModel=/\/models\/(?:en-ru-uk|en)-[a-f0-9]+\.bin/;
 const device=mobile?devices[channel==='webkit'?'iPhone 15':'Pixel 7']:{viewport:{width:1360,height:850}};
 const page=await browser.newPage({...device,locale:'ru-RU',colorScheme:'dark'});
 page.setDefaultTimeout(35000);
@@ -182,7 +182,8 @@ try{
       return {files,count:files.length,english:modelFor('en','cpu'),russian:modelFor('ru','cpu'),uk:modelFor('uk','cpu')};
     });
     assert.equal(result.count,94);
-    assert.equal(result.english.url,result.russian.url);
+    assert.notEqual(result.english.url,result.russian.url);
+    assert.equal(result.english.name,'en.tzf');
     assert.equal(result.uk.url,result.russian.url);
     assert.equal(result.russian.engine,'tinyasr');
     assert.equal(result.files.filter(([,name])=>name==='GigaAM v4 INT4').length,0);
@@ -210,6 +211,29 @@ try{
     assert.equal(requests.filter(url=>url.includes('/models/segmentation-')).length,remote?1:2);
     assert.equal(requests.filter(url=>url.includes('/models/embedding-')).length,1);
     console.log('WASM',JSON.stringify(measured));
+    // The dedicated English TZF8 checkpoint must run in the actual TinyASR
+    // worker and restore case/punctuation, not silently choose GigaAM.
+    await picker.asElement().setInputFiles('tests/fixtures/en.opus');
+    const english=await page.evaluate(async input=>{
+      const {LiveAudio,Transcriber}=await import('./transcriber.js');
+      const asr=new Transcriber({language:'en',backend:'cpu'});
+      try{const first=await asr.transcribe(input.files[0],{wordScores:true});
+        const next=await asr.transcribe(input.files[0],{beam:5,previousSegments:first.segments});
+        const context=new OfflineAudioContext(1,1,16000);
+        const pcm=(await context.decodeAudioData(await input.files[0].arrayBuffer())).getChannelData(0);
+        const voice=new LiveAudio();
+        const pending=asr.transcribe(voice,{wordScores:true});
+        for(let i=0;i<pcm.length;i+=2048)voice.write(pcm.subarray(i,i+2048));
+        const saved=voice.finish();
+        const live=await pending;
+        const file=await asr.transcribe(saved,{wordScores:true});
+        if(JSON.stringify(live.segments)!==JSON.stringify(file.segments))throw Error('English live/file cue parity');
+        return [first,next,live,file].map(r=>[r.backend,r.text]);
+      }finally{asr.close();}
+    },picker);
+    for(const [device,text] of english){assert.equal(device,'CPU');assert.match(text,/It was a wonderful night/);assert.match(text,/[,.!?]/);}
+    assert.ok(requests.some(url=>/\/models\/en-[a-f0-9]+\.bin/.test(url)));
+    console.log('English WASM',JSON.stringify(english));
   }else{
     for(const lang of ['ru','en']){
       await el('language').selectOption(lang);
@@ -290,7 +314,7 @@ try{
     assert.ok(!requests.some(url=>url.includes('en-ru-uk.tzf')));
   }
   assert.equal(requests.filter(url=>gpuModel.test(url)).length,Number(!tiny));
-  assert.equal(requests.filter(url=>smallModel.test(url)).length,Number(tiny));
+  assert.equal(requests.filter(url=>smallModel.test(url)).length,tiny?(offline&&smoke?1:2):0);
   if(tiny)assert.ok(!requests.some(url=>url.includes('/giga/')));
   assert.deepEqual(issues,[]);
   console.log('PASS',site.url,browser.version(),smoke?'smoke':'both books');

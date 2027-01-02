@@ -1,4 +1,4 @@
-//! Read only catalogued TZF3–7 files. Verify the whole checkpoint for this
+//! Read only catalogued TZF3–8 files. Verify the whole checkpoint for this
 //! language before interpreting any lengths, metadata, shapes or vocabulary.
 use half::f16;
 use std::collections::{BTreeMap, BTreeSet};
@@ -96,8 +96,11 @@ impl<'a> Reader<'a> {
         let cfg: BTreeMap<_, _> = (0..r.count()).map(|_| (r.string(), r.count())).collect();
         let meta: BTreeMap<_, _> = (0..r.count()).map(|_| (r.string(), r.string())).collect();
         let n = cfg["n_langs"];
+        // Keep the existing public English code, selecting the default US
+        // dialect of the dedicated English checkpoint.
+        let model_code = if model.name == "en.tzf" && code == "en" { "en-US" } else { code };
         let slot = (0..n)
-            .find(|i| meta[format!("lang.{i}").as_str()] == code)
+            .find(|i| meta[format!("lang.{i}").as_str()] == model_code)
             .ok_or("Language missing from checkpoint")?;
         let own = |i: usize| {
             meta.get(format!("lang.{i}.own").as_str())
@@ -119,6 +122,22 @@ impl<'a> Reader<'a> {
             exclude,
         };
         Ok((r, selected))
+    }
+
+    #[cfg(feature = "tiny")]
+    pub(crate) fn pnc(&mut self) -> Result<Option<&'a [u8]>, &'static str> {
+        if !self.bytes.starts_with(b"TZF8") {
+            return Ok(None);
+        }
+        // TZF8 adds a length-prefixed self-contained TPNC1 section after
+        // the vocabulary. The entire model has already passed SHA-256.
+        let remaining = self.bytes.get(self.pos..).ok_or("Missing punctuation model")?;
+        let length = u32::from_le_bytes(remaining.get(..4).ok_or("Missing punctuation length")?.try_into().unwrap()) as usize;
+        let blob = &remaining[4..];
+        if blob.len() != length {
+            return Err("Invalid punctuation model length");
+        }
+        Ok((length != 0).then_some(blob))
     }
 
     fn bytes<const N: usize>(&mut self) -> [u8; N] {
@@ -391,11 +410,28 @@ mod language_tests {
         assert_eq!(lang.ids(&words), [0, 1, 2, 3, 4, 5, 7]);
     }
 
+    #[cfg(feature = "tiny")]
+    #[test]
+    fn tzf8_punctuation_section_must_have_exact_length() {
+        let missing = b"TZF8";
+        assert!(Reader { bytes: missing, pos: 4 }.pnc().is_err());
+        let valid = b"TZF8\x03\0\0\0pnc";
+        assert_eq!(Reader { bytes: valid, pos: 4 }.pnc().unwrap(), Some(b"pnc".as_slice()));
+        let too_short = b"TZF8\x04\0\0\0pnc";
+        let trailing = b"TZF8\x02\0\0\0pnc";
+        assert!(Reader { bytes: too_short, pos: 4 }.pnc().is_err());
+        assert!(Reader { bytes: trailing, pos: 4 }.pnc().is_err());
+        let no_pnc = b"TZF8\0\0\0\0";
+        assert_eq!(Reader { bytes: no_pnc, pos: 4 }.pnc().unwrap(), None);
+        assert_eq!(Reader { bytes: b"TZF3", pos: 4 }.pnc().unwrap(), None);
+    }
+
     #[test]
     fn catalogue_maps_codes_to_one_package() {
-        assert_eq!(MODELS.len(), 37);
+        assert_eq!(MODELS.len(), 38);
         assert_eq!(MODELS.iter().map(|m| m.codes.len()).sum::<usize>(), 94);
         assert_eq!(model_name("ru"), model_name("UK"));
+        assert_eq!(model_name("EN").unwrap(), "en.tzf");
         assert_eq!(model_name("zh-Hant").unwrap(), "zh.tzf");
         assert_eq!(model_name("no-Bokmål").unwrap(), "nl-sv-no-da-is-af.tzf");
         assert!(model_name("xx").is_err());

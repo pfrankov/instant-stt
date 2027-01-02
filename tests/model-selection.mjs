@@ -35,7 +35,7 @@ async function seedOldModel(page){
 const site=await serve(0,{prefix:'/instant-stt/'});
 let browser;
 try {
-  browser=await chromium.launch({channel:process.env.CHROME_CHANNEL??'chrome'});
+  browser=await chromium.launch(process.env.CHROME_EXECUTABLE?{executablePath:process.env.CHROME_EXECUTABLE}:{channel:process.env.CHROME_CHANNEL??'chrome'});
   for(const mode of ['phone','weak','desktop']){
     const large=mode==='desktop';
     const page=await browser.newPage({...(mode==='phone'?devices['Pixel 7']:{}),locale:'en-US'});
@@ -71,7 +71,7 @@ try {
     const status=el('modelStatus');
     await status.filter({hasText:'MB'}).waitFor();
     assert.deepEqual(await page.evaluate(()=>window.probe),mode==='phone'?undefined:{lang:'en',offer:true});
-    assert.equal(await status.innerText(),large?'GigaAM v4 · 80 MB':'TinyASR · 63.6 MB');
+    assert.equal(await status.innerText(),large?'GigaAM v4 · 80 MB':'TinyASR · 65.5 MB');
     assert.ok(await el('prepare').isVisible());
     await el('language').selectOption('ru');
     await status.filter({hasText:large?'80.6':'64.2'}).waitFor();
@@ -82,7 +82,7 @@ try {
       !document.getElementById('problem').hidden,null,{timeout:60000});
     assert.ok(await el('problem').isHidden(),await el('problem').innerText());
     assert.match(await status.innerText(),/Models saved in this browser/);
-    const weights=requests.filter(path=>/\/(gigaam-v4|en-ru-uk)-/.test(path));
+    const weights=requests.filter(path=>/\/(gigaam-v4|en-ru-uk|en)-/.test(path));
     assert.equal(weights.length,1);
     assert.ok(weights[0].startsWith('/instant-stt/models/'+(large?'gigaam-v4':'en-ru-uk')+'-'));
     assert.equal(requests.filter(path=>path.endsWith('.onnx')).length,2);
@@ -114,19 +114,41 @@ try {
     await status.filter({hasText:'MB'}).waitFor();
     await el('prepare').click();
     await status.filter({hasText:'Models saved in this browser'}).waitFor();
-    assert.deepEqual(requests.filter(path=>/\/(gigaam-v4|en-ru-uk)-/.test(path)),weights);
+    const afterEnglish=requests.filter(path=>/\/(gigaam-v4|en-ru-uk|en)-/.test(path));
+    if(large)assert.deepEqual(afterEnglish,weights);
+    else{assert.equal(afterEnglish.length,2);assert.equal(afterEnglish[0],weights[0]);assert.match(afterEnglish[1],/\/models\/en-[a-f0-9]+\.bin/);}
     assert.equal(requests.filter(path=>path.endsWith('/en.bin')).length,1);
     if(large){
       await el('backend').selectOption('cpu');
-      await status.filter({hasText:'TinyASR · 33.4 MB'}).waitFor();
+      await status.filter({hasText:'TinyASR · 35.4 MB'}).waitFor();
       await el('prepare').click();
       await status.filter({hasText:'Models saved in this browser'}).waitFor();
-      await el('about').click();
+      if(!await el('forget').isVisible())await el('about').click();
       await el('forget').click();
       await status.filter({hasText:'MB'}).waitFor();
       await el('backend').selectOption('auto');
       await status.filter({hasText:'GigaAM v4 ·'}).waitFor();
       assert.match(await status.innerText(),/Models saved in this browser/,'Deleting Lite removed a shared word list');
+      assert.equal(requests.filter(path=>path.endsWith('/en.bin')).length,1);
+      // Cache both separate TinyASR packs before deleting GigaAM. Their two
+      // independent ranking tables must survive that deletion.
+      await el('backend').selectOption('cpu');
+      await el('prepare').click();
+      await status.filter({hasText:'Models saved'}).waitFor();
+      await el('language').selectOption('ru');
+      await status.filter({hasText:'MB'}).waitFor();
+      await el('prepare').click();
+      await status.filter({hasText:'Models saved'}).waitFor();
+      await el('backend').selectOption('auto');
+      await status.filter({hasText:'GigaAM v4 · Models saved'}).waitFor();
+      if(!await el('forget').isVisible())await el('about').click();
+      await el('forget').click();
+      await status.filter({hasText:'MB'}).waitFor();
+      await el('backend').selectOption('cpu');
+      await status.filter({hasText:'TinyASR · Models saved'}).waitFor();
+      await el('language').selectOption('en');
+      await status.filter({hasText:'Models saved'}).waitFor();
+      assert.equal(requests.filter(path=>path.endsWith('/ru.bin')).length,1);
       assert.equal(requests.filter(path=>path.endsWith('/en.bin')).length,1);
     }
     assert.deepEqual(errors,[]);
@@ -139,7 +161,7 @@ try {
     const page=await browser.newPage({locale:'ru-RU'});
     const weights=[];
     page.on('request',r=>{
-      if(/\/models\/(gigaam-v4|en-ru-uk)-/.test(r.url()))weights.push(r.url());
+      if(/\/models\/(gigaam-v4|en-ru-uk|en)-/.test(r.url()))weights.push(r.url());
     });
     await page.addInitScript(()=>{
       Object.defineProperty(navigator,'deviceMemory',{value:8});

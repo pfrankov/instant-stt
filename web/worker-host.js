@@ -20,12 +20,13 @@ export function excerptReader(file,size) {
 
 // The selected worker owns one speech engine. Both engines share the same
 // demuxer, PCM transport and speaker analysis protocol.
-export function listen({run,warmup,alternatives,assist,activate}) {
+export function listen({run,warmup,alternatives,assist,activate,pncWorker}) {
   const tasks = new Map([
     ['alternatives',alternatives], ['warmup',warmup],
     ['cpu-helper',assist], ['packets',packets], ['features',features],
     ['voice-model',voiceModel], ['voice-reader',readVoices], ['live-voices',liveVoiceReader]
   ]);
+  if(pncWorker) tasks.set('pnc-model',pncWorker);
   self.onmessage=({data})=>{
     if(data.type==='activate')return activate?.();
     if(typeof WebAssembly.Suspending!=='function'||typeof WebAssembly.promising!=='function'){

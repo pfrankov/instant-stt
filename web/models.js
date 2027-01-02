@@ -109,11 +109,12 @@ export async function groupState(files) {
 
 export async function forgetModel(language,backend) {
   const key=keyFor(modelFor(language,backend));
-  // English and Russian share their word lists across both engines. Use
-  // the checkpoint's full language set, even if only Ukrainian selected it.
+  // Keep the word lists still needed by any cached speech pack, including
+  // both TinyASR packs and the bilingual GigaAM accelerator.
   const codes=speechPacks.find(model=>keyFor(model)===key).languages;
-  const other=speechPacks.find(model=>keyFor(model)!==key && model.languages.some(code=>codes.includes(code)));
-  const keep=other && await cacheState(keyFor(other))!=='missing' ? other.languages : [];
+  const others=speechPacks.filter(model=>keyFor(model)!==key && model.languages.some(code=>codes.includes(code)));
+  const available=await Promise.all(others.map(async model=>await cacheState(keyFor(model))!=='missing' ? model.languages : []));
+  const keep=available.flat();
   const remove=codes.filter(code=>!keep.includes(code)).map(rankModelFor).filter(Boolean);
   await Promise.all([
     forgetWeights(key,'recent'),
