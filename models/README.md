@@ -2,7 +2,7 @@
 
 ## TinyASR
 
-The [multilingual catalogue](languages.json) covers all 94 language choices. Its shared English, Russian and Ukrainian checkpoint is `en-ru-uk.tzf.gz`, 33,400,935 bytes compressed and 38,257,705 bytes after decompression. The build verifies both hashes and publishes the archive next to the application. The Lite runtime uses this checkpoint on every device. The automatic runtime uses it for Ukrainian and for English and Russian on phones, tablets, CPU and computers without suitable WebGPU support.
+The [multilingual catalogue](languages.json) covers all 94 language choices. The English `en.tzf.gz` is the new TinyASR 0.2.0 Zapformer checkpoint (35,370,459 bytes compressed, 39,890,767 bytes unpacked), including its own punctuation and capitalization model. The English choice uses the model's US dialect. Russian and Ukrainian keep using `en-ru-uk.tzf.gz` (33,400,935 bytes compressed, 38,257,705 bytes unpacked). The build verifies both hashes and publishes both archives next to the application. Lite uses TinyASR on all devices; the automatic runtime uses it on phones, tablets, CPU and computers without suitable WebGPU support. GigaAM remains the automatic desktop choice for English and Russian.
 
 ## GigaAM v4
 

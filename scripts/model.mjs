@@ -18,9 +18,11 @@ export async function speechCatalog({lite=false}={}){
   }));
   const codes=catalog.models.flatMap(x=>x.languages);
   if(new Set(codes).size!==94 || codes.length!==94)throw Error('Invalid language routing');
-  const shared=catalog.models.find(m=>bilingualLanguages.every(code=>m.languages.includes(code)));
-  if(!shared?.languages.includes('uk'))throw Error('Invalid shared speech pack');
+  const shared=catalog.models.find(m=>['ru','uk'].every(code=>m.languages.includes(code)));
+  const english=catalog.models.find(m=>m.languages.includes('en'));
+  if(shared?.name!=='en-ru-uk.tzf'||english?.name!=='en.tzf'||shared.languages.includes('en'))throw Error('Invalid TinyASR speech packs');
   shared.asset='en-ru-uk-'+shared.archiveSha256.slice(0,16)+'.bin';
+  english.asset='en-'+english.archiveSha256.slice(0,16)+'.bin';
   if(!lite){
     const model=JSON.parse(await readFile('models/gigaam.json','utf8'));
     catalog.giga={...model,engine:'gigaam',name:'GigaAM v4 INT4',languages:bilingualLanguages,

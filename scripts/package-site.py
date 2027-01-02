@@ -17,8 +17,8 @@ def package(directory, name, sources, output, timestamp):
     large = directory == 'dist'
     if (root / 'giga').exists() != large or bool(list(root.glob('models/gigaam-*.bin'))) != large:
         raise ValueError(f'Incorrect accelerator bundle in {directory}')
-    if len(list(root.glob('models/en-ru-uk-*.bin'))) != 1:
-        raise ValueError(f'Missing shared TinyASR checkpoint in {directory}')
+    if len(list(root.glob('models/en-ru-uk-*.bin'))) != 1 or len(list(root.glob('models/en-[0-9a-f]*.bin'))) != 1:
+        raise ValueError(f'Missing TinyASR checkpoint in {directory}')
 
     html = Path('target', name + '.html')
     document = html.read_bytes()

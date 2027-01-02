@@ -86,7 +86,8 @@ try{
       parts:live.segments.length,duration:live.duration,quiet:quiet.text,reviewSilence:quietReview.text,
       probes,videos};
   },picker);
-  assert.match(result.live,/wonderful night/i);
+  assert.match(result.live,/It was a wonderful night/);
+  assert.match(result.live,/[,.!?]/);
   assert.equal(result.duration,127.423);
   assert.equal(result.live,result.saved);
   assert.ok(result.sameCues);

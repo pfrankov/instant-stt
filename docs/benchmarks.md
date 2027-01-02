@@ -18,6 +18,33 @@ The exported transcripts matched word for word and had identical timestamps. The
 
 [White Nights on LibriVox](../NOTICE.md#one-hour-recordings) was read by Jennifer Anne Shivel and Bill Boerst. The video uses [Cosmic Glow by Andrewkn](https://freesound.org/people/Andrewkn/sounds/391438/) (CC0).
 
+## TinyASR English update
+
+The new English-only TinyASR 0.2.0 model makes **52.5% fewer word errors** on this same hour of *White Nights*. The Lite app was tested in Chrome 159 on the M4 Pro, using WebGPU, greedy decoding, cached models, and no language-model ranking or speaker analysis. The speed is the median of three alternating warmed runs, including punctuation and casing for the new model.
+
+| Model | WER | Word errors | Speed |
+|---|---:|---:|---:|
+| Previous EN/RU/UK | 4.72% | 440 | **1024×** |
+| TinyASR 0.2.0 English | **2.24%** | **209** | 459× |
+
+Disabling only the punctuation/casing pass in a separate diagnostic increased the new model to 641× with unchanged WER. Formatting accounts for about 28% of the new active recognition time. The native acoustic-only CPU path produced the same word-error counts. The new English checkpoint restores punctuation and casing as well. Russian and Ukrainian still use the same checkpoint; the desktop Auto/GigaAM route is unchanged. [Measurements and hashes](tinyasr-english.json).
+
+### Faster English formatting
+
+The same English model now distributes punctuation and casing across a bounded pool of CPU workers as the GPU processes the next windows. The first paragraph, live transcription, acoustic computation, and Improve's word ranking and boundary checks are unchanged.
+
+On the M4 Pro, the median of three alternating warmed runs of English recognition with punctuation and casing (without ranking or speaker analysis) rose from **484× to 608×**. In a separate pair using the real app's ranking and speaker analysis, Fast rose from 417× to 551× and Improve from 344× to 392×. On the RTX 4090, three paired runs with an already warmed worker gave these median speeds:
+
+| Mode | Before | With pool | WER |
+|---|---:|---:|---:|
+| Fast | 452× | **1666×** | 2.21% |
+| Fast (same worker, second file) | 460× | **1952×** | 2.21% |
+| Improve | 368× | **644×** | 2.14% |
+
+Fast made 206 word errors and Improve made 199 on both devices; all text, timestamped cues and speaker turns matched within each mode and device. [Measurements](tinyasr-english-pnc-pool.json).
+
+Run `npm run build:lite && node tests/pnc-browser.mjs --lite` on a WebGPU desktop to verify the cached worker, pool reuse, both app modes and worker cleanup.
+
 ## Scoring
 
 The WER above a sample transcript reflects the words currently shown. A book is used only for scoring. The recording builds its own word history as it runs. The personal dictionary is excluded from the book examples. Uploaded files do not have an attached reference, even if their names match a book.

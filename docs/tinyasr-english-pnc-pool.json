@@ -1,0 +1,747 @@
+{
+  "date": "2027-01-02",
+  "audio_sha256": "568fa0866d6d2ba24a9a27ca7b8b80f51b4dc1a8a4ce04ab6e3b20537f3378c0",
+  "reference_sha256": "1b132c29af994b9063d9c21fb806bf7da129112b0455550219d1e7f5883c5449",
+  "measurement_note": "New English model on both sides. Speed uses active compute interval union; total time includes the product pipeline. Baseline is PR #1 8cdec83d7e2993c827708d1e621be06fa62638d8; pool is the first physical formatter pool implementation, with four lanes on this device. All paired output hashes match within each device and mode. Mode names acousticOnly mean no rank or speaker recognition, but still include punctuation and casing.",
+  "mac": {
+    "hardware": "Apple M4 Pro, Chrome 159 WebGPU Metal",
+    "acousticOnly": [
+      {
+        "round": 0,
+        "name": "before",
+        "model": "en.tzf",
+        "hash": "23bdcaa1fa8d67162e9445edf5940ab615dd761c69729337292efb5453e732bb",
+        "adapter": {
+          "vendor": "apple",
+          "architecture": "metal-3",
+          "isFallbackAdapter": false
+        },
+        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "hardwareConcurrency": 12,
+        "deviceMemory": 16,
+        "rows": [
+          {
+            "warm": false,
+            "errors": 209,
+            "words": 9315,
+            "wer": 2.2436929683306497,
+            "duration": 3600,
+            "computeMs": 7698.600341796875,
+            "elapsedMs": 8763.500000001863,
+            "totalMs": 9247.5,
+            "rtfx": 467.6174681331425,
+            "firstMs": 579.2000000011176,
+            "segments": 242,
+            "cuesSha": "4e26f7aa236c2420f08583cacfde9d7cb269e8bba13a87d1d7f5683bb3be11ba"
+          },
+          {
+            "warm": true,
+            "errors": 209,
+            "words": 9315,
+            "wer": 2.2436929683306497,
+            "duration": 3600,
+            "computeMs": 7437.599365234375,
+            "elapsedMs": 8481.299999998882,
+            "totalMs": 8490.5,
+            "rtfx": 484.0271468274436,
+            "firstMs": 66.70000000111759,
+            "segments": 242,
+            "cuesSha": "4e26f7aa236c2420f08583cacfde9d7cb269e8bba13a87d1d7f5683bb3be11ba"
+          }
+        ]
+      },
+      {
+        "round": 0,
+        "name": "pool",
+        "model": "en.tzf",
+        "hash": "23bdcaa1fa8d67162e9445edf5940ab615dd761c69729337292efb5453e732bb",
+        "adapter": {
+          "vendor": "apple",
+          "architecture": "metal-3",
+          "isFallbackAdapter": false
+        },
+        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "hardwareConcurrency": 12,
+        "deviceMemory": 16,
+        "rows": [
+          {
+            "warm": false,
+            "errors": 209,
+            "words": 9315,
+            "wer": 2.2436929683306497,
+            "duration": 3600,
+            "computeMs": 5851.000244140625,
+            "elapsedMs": 6480.9000000003725,
+            "totalMs": 6757.0999999996275,
+            "rtfx": 615.2794137387283,
+            "firstMs": 347.30000000074506,
+            "segments": 242,
+            "cuesSha": "4e26f7aa236c2420f08583cacfde9d7cb269e8bba13a87d1d7f5683bb3be11ba"
+          },
+          {
+            "warm": true,
+            "errors": 209,
+            "words": 9315,
+            "wer": 2.2436929683306497,
+            "duration": 3600,
+            "computeMs": 5922.300537109375,
+            "elapsedMs": 6529.199999999255,
+            "totalMs": 6536.89999999851,
+            "rtfx": 607.8718865147512,
+            "firstMs": 68.59999999962747,
+            "segments": 242,
+            "cuesSha": "4e26f7aa236c2420f08583cacfde9d7cb269e8bba13a87d1d7f5683bb3be11ba"
+          }
+        ]
+      },
+      {
+        "round": 1,
+        "name": "pool",
+        "model": "en.tzf",
+        "hash": "23bdcaa1fa8d67162e9445edf5940ab615dd761c69729337292efb5453e732bb",
+        "adapter": {
+          "vendor": "apple",
+          "architecture": "metal-3",
+          "isFallbackAdapter": false
+        },
+        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "hardwareConcurrency": 12,
+        "deviceMemory": 16,
+        "rows": [
+          {
+            "warm": false,
+            "errors": 209,
+            "words": 9315,
+            "wer": 2.2436929683306497,
+            "duration": 3600,
+            "computeMs": 5588.7001953125,
+            "elapsedMs": 6207.699999999255,
+            "totalMs": 6418.699999999255,
+            "rtfx": 644.1569370673141,
+            "firstMs": 270.19999999925494,
+            "segments": 242,
+            "cuesSha": "4e26f7aa236c2420f08583cacfde9d7cb269e8bba13a87d1d7f5683bb3be11ba"
+          },
+          {
+            "warm": true,
+            "errors": 209,
+            "words": 9315,
+            "wer": 2.2436929683306497,
+            "duration": 3600,
+            "computeMs": 5493.900146484375,
+            "elapsedMs": 6084.0999999996275,
+            "totalMs": 6091.39999999851,
+            "rtfx": 655.2721935260676,
+            "firstMs": 60.399999998509884,
+            "segments": 242,
+            "cuesSha": "4e26f7aa236c2420f08583cacfde9d7cb269e8bba13a87d1d7f5683bb3be11ba"
+          }
+        ]
+      },
+      {
+        "round": 1,
+        "name": "before",
+        "model": "en.tzf",
+        "hash": "23bdcaa1fa8d67162e9445edf5940ab615dd761c69729337292efb5453e732bb",
+        "adapter": {
+          "vendor": "apple",
+          "architecture": "metal-3",
+          "isFallbackAdapter": false
+        },
+        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "hardwareConcurrency": 12,
+        "deviceMemory": 16,
+        "rows": [
+          {
+            "warm": false,
+            "errors": 209,
+            "words": 9315,
+            "wer": 2.2436929683306497,
+            "duration": 3600,
+            "computeMs": 7279.400390625,
+            "elapsedMs": 8325.200000001118,
+            "totalMs": 8527.699999999255,
+            "rtfx": 494.5462272739347,
+            "firstMs": 261.5,
+            "segments": 242,
+            "cuesSha": "4e26f7aa236c2420f08583cacfde9d7cb269e8bba13a87d1d7f5683bb3be11ba"
+          },
+          {
+            "warm": true,
+            "errors": 209,
+            "words": 9315,
+            "wer": 2.2436929683306497,
+            "duration": 3600,
+            "computeMs": 7431.299560546875,
+            "elapsedMs": 8485.900000000373,
+            "totalMs": 8494.599999999627,
+            "rtfx": 484.4374756620729,
+            "firstMs": 60.40000000037253,
+            "segments": 242,
+            "cuesSha": "4e26f7aa236c2420f08583cacfde9d7cb269e8bba13a87d1d7f5683bb3be11ba"
+          }
+        ]
+      },
+      {
+        "round": 2,
+        "name": "before",
+        "model": "en.tzf",
+        "hash": "23bdcaa1fa8d67162e9445edf5940ab615dd761c69729337292efb5453e732bb",
+        "adapter": {
+          "vendor": "apple",
+          "architecture": "metal-3",
+          "isFallbackAdapter": false
+        },
+        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "hardwareConcurrency": 12,
+        "deviceMemory": 16,
+        "rows": [
+          {
+            "warm": false,
+            "errors": 209,
+            "words": 9315,
+            "wer": 2.2436929683306497,
+            "duration": 3600,
+            "computeMs": 7706.59912109375,
+            "elapsedMs": 8761.300000000745,
+            "totalMs": 8959.199999999255,
+            "rtfx": 467.13212189102086,
+            "firstMs": 250.59999999962747,
+            "segments": 242,
+            "cuesSha": "4e26f7aa236c2420f08583cacfde9d7cb269e8bba13a87d1d7f5683bb3be11ba"
+          },
+          {
+            "warm": true,
+            "errors": 209,
+            "words": 9315,
+            "wer": 2.2436929683306497,
+            "duration": 3600,
+            "computeMs": 7804.700439453125,
+            "elapsedMs": 8866.200000001118,
+            "totalMs": 8874.199999999255,
+            "rtfx": 461.26049653383643,
+            "firstMs": 65.29999999888241,
+            "segments": 242,
+            "cuesSha": "4e26f7aa236c2420f08583cacfde9d7cb269e8bba13a87d1d7f5683bb3be11ba"
+          }
+        ]
+      },
+      {
+        "round": 2,
+        "name": "pool",
+        "model": "en.tzf",
+        "hash": "23bdcaa1fa8d67162e9445edf5940ab615dd761c69729337292efb5453e732bb",
+        "adapter": {
+          "vendor": "apple",
+          "architecture": "metal-3",
+          "isFallbackAdapter": false
+        },
+        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "hardwareConcurrency": 12,
+        "deviceMemory": 16,
+        "rows": [
+          {
+            "warm": false,
+            "errors": 209,
+            "words": 9315,
+            "wer": 2.2436929683306497,
+            "duration": 3600,
+            "computeMs": 6185.00146484375,
+            "elapsedMs": 6817.199999999255,
+            "totalMs": 7019.200000001118,
+            "rtfx": 582.0532170384774,
+            "firstMs": 260.2000000011176,
+            "segments": 242,
+            "cuesSha": "4e26f7aa236c2420f08583cacfde9d7cb269e8bba13a87d1d7f5683bb3be11ba"
+          },
+          {
+            "warm": true,
+            "errors": 209,
+            "words": 9315,
+            "wer": 2.2436929683306497,
+            "duration": 3600,
+            "computeMs": 6119.100341796875,
+            "elapsedMs": 6726.0999999996275,
+            "totalMs": 6733.699999999255,
+            "rtfx": 588.3217791690697,
+            "firstMs": 70.5,
+            "segments": 242,
+            "cuesSha": "4e26f7aa236c2420f08583cacfde9d7cb269e8bba13a87d1d7f5683bb3be11ba"
+          }
+        ]
+      }
+    ],
+    "product": [
+      {
+        "round": 0,
+        "name": "before",
+        "model": "en.tzf",
+        "hash": "23bdcaa1fa8d67162e9445edf5940ab615dd761c69729337292efb5453e732bb",
+        "adapter": {
+          "vendor": "apple",
+          "architecture": "metal-3",
+          "isFallbackAdapter": false
+        },
+        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "hardwareConcurrency": 12,
+        "deviceMemory": 16,
+        "rows": [
+          {
+            "mode": "Fast",
+            "errors": 206,
+            "words": 9315,
+            "wer": 2.2114868491680086,
+            "duration": 3600,
+            "computeMs": 8638.39990234375,
+            "elapsedMs": 8658.199999999255,
+            "totalMs": 9228.099999999627,
+            "rtfx": 416.74384616336835,
+            "firstMs": 721.1999999992549,
+            "segments": 242,
+            "cuesSha": "8dbf59be360b702f2cceb73443f73ddb630545ccfdadc21e1d45231f2fa5e578",
+            "speakerCount": 2,
+            "turnsSha": "cac58858129b0f5314835151ae483be61aec4a4703761e1b15b54c0e807580b9"
+          },
+          {
+            "mode": "Improve",
+            "errors": 199,
+            "words": 9315,
+            "wer": 2.1363392377885133,
+            "duration": 3600,
+            "computeMs": 10474.19970703125,
+            "elapsedMs": 10739.699999999255,
+            "totalMs": 10864.400000000373,
+            "rtfx": 343.70167656659703,
+            "firstMs": 3128.699999999255,
+            "segments": 242,
+            "cuesSha": "5f7a644e27017e40f6194acdfb0b67191fa03b016cf8cc184005c1ac8ab4a685"
+          }
+        ]
+      },
+      {
+        "round": 0,
+        "name": "pool-quality",
+        "model": "en.tzf",
+        "hash": "23bdcaa1fa8d67162e9445edf5940ab615dd761c69729337292efb5453e732bb",
+        "adapter": {
+          "vendor": "apple",
+          "architecture": "metal-3",
+          "isFallbackAdapter": false
+        },
+        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "hardwareConcurrency": 12,
+        "deviceMemory": 16,
+        "rows": [
+          {
+            "mode": "Fast",
+            "errors": 206,
+            "words": 9315,
+            "wer": 2.2114868491680086,
+            "duration": 3600,
+            "computeMs": 6537.701416015625,
+            "elapsedMs": 6547.0999999996275,
+            "totalMs": 7122.699999999255,
+            "rtfx": 550.6522508325265,
+            "firstMs": 377.59999999962747,
+            "segments": 242,
+            "cuesSha": "8dbf59be360b702f2cceb73443f73ddb630545ccfdadc21e1d45231f2fa5e578",
+            "speakerCount": 2,
+            "turnsSha": "cac58858129b0f5314835151ae483be61aec4a4703761e1b15b54c0e807580b9"
+          },
+          {
+            "mode": "Improve",
+            "errors": 199,
+            "words": 9315,
+            "wer": 2.1363392377885133,
+            "duration": 3600,
+            "computeMs": 9180.501953125,
+            "elapsedMs": 9544,
+            "totalMs": 9569.900000000373,
+            "rtfx": 392.1354211764616,
+            "firstMs": 3140.60000000149,
+            "segments": 242,
+            "cuesSha": "5f7a644e27017e40f6194acdfb0b67191fa03b016cf8cc184005c1ac8ab4a685"
+          }
+        ]
+      }
+    ]
+  },
+  "rtx4090": {
+    "hardware": "NVIDIA RTX 4090, Chrome 159 WebGPU D3D12, Windows",
+    "product": [
+      {
+        "round": 0,
+        "name": "before",
+        "model": "en.tzf",
+        "hash": "23bdcaa1fa8d67162e9445edf5940ab615dd761c69729337292efb5453e732bb",
+        "adapter": {
+          "vendor": "nvidia",
+          "architecture": "lovelace",
+          "isFallbackAdapter": false
+        },
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "hardwareConcurrency": 16,
+        "deviceMemory": 32,
+        "rows": [
+          {
+            "mode": "Fast",
+            "errors": 206,
+            "words": 9315,
+            "wer": 2.2114868491680086,
+            "duration": 3600,
+            "computeMs": 7965.70068359375,
+            "elapsedMs": 8000.200000001118,
+            "totalMs": 8043.5,
+            "rtfx": 451.93764403106456,
+            "firstMs": 181.7000000011176,
+            "segments": 242,
+            "cuesSha": "e2077cd313c908badd153295e4620f041d68c31e8f9952b824e07021a73bca3a",
+            "speakerCount": 2,
+            "turnsSha": "cac58858129b0f5314835151ae483be61aec4a4703761e1b15b54c0e807580b9"
+          },
+          {
+            "mode": "FastReuse",
+            "errors": 206,
+            "words": 9315,
+            "wer": 2.2114868491680086,
+            "duration": 3600,
+            "computeMs": 7827.999755859375,
+            "elapsedMs": 7963.299999998882,
+            "totalMs": 7985.9000000003725,
+            "rtfx": 459.8875973782889,
+            "firstMs": 121.89999999850988,
+            "segments": 242,
+            "cuesSha": "e2077cd313c908badd153295e4620f041d68c31e8f9952b824e07021a73bca3a",
+            "speakerCount": 2,
+            "turnsSha": "cac58858129b0f5314835151ae483be61aec4a4703761e1b15b54c0e807580b9"
+          },
+          {
+            "mode": "Improve",
+            "errors": 199,
+            "words": 9315,
+            "wer": 2.1363392377885133,
+            "duration": 3600,
+            "computeMs": 10090.300537109375,
+            "elapsedMs": 10396.800000002608,
+            "totalMs": 10895.299999998882,
+            "rtfx": 356.7782730316289,
+            "firstMs": 3418.9000000003725,
+            "segments": 242,
+            "cuesSha": "fbda010da1375957bf3d14b66cab1eafac14753e26561c98253bafc714421862"
+          }
+        ]
+      },
+      {
+        "round": 0,
+        "name": "pool-final",
+        "model": "en.tzf",
+        "hash": "23bdcaa1fa8d67162e9445edf5940ab615dd761c69729337292efb5453e732bb",
+        "adapter": {
+          "vendor": "nvidia",
+          "architecture": "lovelace",
+          "isFallbackAdapter": false
+        },
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "hardwareConcurrency": 16,
+        "deviceMemory": 32,
+        "rows": [
+          {
+            "mode": "Fast",
+            "errors": 206,
+            "words": 9315,
+            "wer": 2.2114868491680086,
+            "duration": 3600,
+            "computeMs": 2331.499755859375,
+            "elapsedMs": 2363.800000000745,
+            "totalMs": 2399.5999999996275,
+            "rtfx": 1544.0705026679552,
+            "firstMs": 201.2000000011176,
+            "segments": 242,
+            "cuesSha": "e2077cd313c908badd153295e4620f041d68c31e8f9952b824e07021a73bca3a",
+            "speakerCount": 2,
+            "turnsSha": "cac58858129b0f5314835151ae483be61aec4a4703761e1b15b54c0e807580b9"
+          },
+          {
+            "mode": "FastReuse",
+            "errors": 206,
+            "words": 9315,
+            "wer": 2.2114868491680086,
+            "duration": 3600,
+            "computeMs": 1840.599853515625,
+            "elapsedMs": 1871.300000000745,
+            "totalMs": 1893.5999999996275,
+            "rtfx": 1955.8841065448555,
+            "firstMs": 94.09999999962747,
+            "segments": 242,
+            "cuesSha": "e2077cd313c908badd153295e4620f041d68c31e8f9952b824e07021a73bca3a",
+            "speakerCount": 2,
+            "turnsSha": "cac58858129b0f5314835151ae483be61aec4a4703761e1b15b54c0e807580b9"
+          },
+          {
+            "mode": "Improve",
+            "errors": 199,
+            "words": 9315,
+            "wer": 2.1363392377885133,
+            "duration": 3600,
+            "computeMs": 5573.199462890625,
+            "elapsedMs": 5888.300000000745,
+            "totalMs": 6384.89999999851,
+            "rtfx": 645.948529919079,
+            "firstMs": 3132.5999999996275,
+            "segments": 242,
+            "cuesSha": "fbda010da1375957bf3d14b66cab1eafac14753e26561c98253bafc714421862"
+          }
+        ]
+      },
+      {
+        "round": 1,
+        "name": "pool-final",
+        "model": "en.tzf",
+        "hash": "23bdcaa1fa8d67162e9445edf5940ab615dd761c69729337292efb5453e732bb",
+        "adapter": {
+          "vendor": "nvidia",
+          "architecture": "lovelace",
+          "isFallbackAdapter": false
+        },
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "hardwareConcurrency": 16,
+        "deviceMemory": 32,
+        "rows": [
+          {
+            "mode": "Fast",
+            "errors": 206,
+            "words": 9315,
+            "wer": 2.2114868491680086,
+            "duration": 3600,
+            "computeMs": 2106.400634765625,
+            "elapsedMs": 2126.10000000149,
+            "totalMs": 2149.2999999988824,
+            "rtfx": 1709.0765833350429,
+            "firstMs": 119.19999999925494,
+            "segments": 242,
+            "cuesSha": "e2077cd313c908badd153295e4620f041d68c31e8f9952b824e07021a73bca3a",
+            "speakerCount": 2,
+            "turnsSha": "cac58858129b0f5314835151ae483be61aec4a4703761e1b15b54c0e807580b9"
+          },
+          {
+            "mode": "FastReuse",
+            "errors": 206,
+            "words": 9315,
+            "wer": 2.2114868491680086,
+            "duration": 3600,
+            "computeMs": 1870.200439453125,
+            "elapsedMs": 1934.2999999988824,
+            "totalMs": 1958.0999999996275,
+            "rtfx": 1924.9273628941585,
+            "firstMs": 95.90000000037253,
+            "segments": 242,
+            "cuesSha": "e2077cd313c908badd153295e4620f041d68c31e8f9952b824e07021a73bca3a",
+            "speakerCount": 2,
+            "turnsSha": "cac58858129b0f5314835151ae483be61aec4a4703761e1b15b54c0e807580b9"
+          },
+          {
+            "mode": "Improve",
+            "errors": 199,
+            "words": 9315,
+            "wer": 2.1363392377885133,
+            "duration": 3600,
+            "computeMs": 5657.301025390625,
+            "elapsedMs": 5984.300000000745,
+            "totalMs": 6493,
+            "rtfx": 636.3458447487205,
+            "firstMs": 3222.7999999988824,
+            "segments": 242,
+            "cuesSha": "fbda010da1375957bf3d14b66cab1eafac14753e26561c98253bafc714421862"
+          }
+        ]
+      },
+      {
+        "round": 1,
+        "name": "before",
+        "model": "en.tzf",
+        "hash": "23bdcaa1fa8d67162e9445edf5940ab615dd761c69729337292efb5453e732bb",
+        "adapter": {
+          "vendor": "nvidia",
+          "architecture": "lovelace",
+          "isFallbackAdapter": false
+        },
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "hardwareConcurrency": 16,
+        "deviceMemory": 32,
+        "rows": [
+          {
+            "mode": "Fast",
+            "errors": 206,
+            "words": 9315,
+            "wer": 2.2114868491680086,
+            "duration": 3600,
+            "computeMs": 8061.3017578125,
+            "elapsedMs": 8095.300000000745,
+            "totalMs": 8119,
+            "rtfx": 446.57799796554065,
+            "firstMs": 156.30000000074506,
+            "segments": 242,
+            "cuesSha": "e2077cd313c908badd153295e4620f041d68c31e8f9952b824e07021a73bca3a",
+            "speakerCount": 2,
+            "turnsSha": "cac58858129b0f5314835151ae483be61aec4a4703761e1b15b54c0e807580b9"
+          },
+          {
+            "mode": "FastReuse",
+            "errors": 206,
+            "words": 9315,
+            "wer": 2.2114868491680086,
+            "duration": 3600,
+            "computeMs": 7765.898193359375,
+            "elapsedMs": 7890.199999999255,
+            "totalMs": 7913.300000000745,
+            "rtfx": 463.5651807898232,
+            "firstMs": 129.10000000149012,
+            "segments": 242,
+            "cuesSha": "e2077cd313c908badd153295e4620f041d68c31e8f9952b824e07021a73bca3a",
+            "speakerCount": 2,
+            "turnsSha": "cac58858129b0f5314835151ae483be61aec4a4703761e1b15b54c0e807580b9"
+          },
+          {
+            "mode": "Improve",
+            "errors": 199,
+            "words": 9315,
+            "wer": 2.1363392377885133,
+            "duration": 3600,
+            "computeMs": 9783.601318359375,
+            "elapsedMs": 10093.999999998137,
+            "totalMs": 10589.299999998882,
+            "rtfx": 367.9626635280442,
+            "firstMs": 3206.9000000003725,
+            "segments": 242,
+            "cuesSha": "fbda010da1375957bf3d14b66cab1eafac14753e26561c98253bafc714421862"
+          }
+        ]
+      },
+      {
+        "round": 2,
+        "name": "before",
+        "model": "en.tzf",
+        "hash": "23bdcaa1fa8d67162e9445edf5940ab615dd761c69729337292efb5453e732bb",
+        "adapter": {
+          "vendor": "nvidia",
+          "architecture": "lovelace",
+          "isFallbackAdapter": false
+        },
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "hardwareConcurrency": 16,
+        "deviceMemory": 32,
+        "rows": [
+          {
+            "mode": "Fast",
+            "errors": 206,
+            "words": 9315,
+            "wer": 2.2114868491680086,
+            "duration": 3600,
+            "computeMs": 7962.199462890625,
+            "elapsedMs": 7987.5,
+            "totalMs": 8010.60000000149,
+            "rtfx": 452.136374726418,
+            "firstMs": 141.60000000149012,
+            "segments": 242,
+            "cuesSha": "e2077cd313c908badd153295e4620f041d68c31e8f9952b824e07021a73bca3a",
+            "speakerCount": 2,
+            "turnsSha": "cac58858129b0f5314835151ae483be61aec4a4703761e1b15b54c0e807580b9"
+          },
+          {
+            "mode": "FastReuse",
+            "errors": 206,
+            "words": 9315,
+            "wer": 2.2114868491680086,
+            "duration": 3600,
+            "computeMs": 7878.600341796875,
+            "elapsedMs": 8006.9000000003725,
+            "totalMs": 8030.5,
+            "rtfx": 456.9339532177548,
+            "firstMs": 113.09999999962747,
+            "segments": 242,
+            "cuesSha": "e2077cd313c908badd153295e4620f041d68c31e8f9952b824e07021a73bca3a",
+            "speakerCount": 2,
+            "turnsSha": "cac58858129b0f5314835151ae483be61aec4a4703761e1b15b54c0e807580b9"
+          },
+          {
+            "mode": "Improve",
+            "errors": 199,
+            "words": 9315,
+            "wer": 2.1363392377885133,
+            "duration": 3600,
+            "computeMs": 9679.500732421875,
+            "elapsedMs": 9989.700000001118,
+            "totalMs": 10491.900000000373,
+            "rtfx": 371.9200090498114,
+            "firstMs": 3243.800000000745,
+            "segments": 242,
+            "cuesSha": "fbda010da1375957bf3d14b66cab1eafac14753e26561c98253bafc714421862"
+          }
+        ]
+      },
+      {
+        "round": 2,
+        "name": "pool-final",
+        "model": "en.tzf",
+        "hash": "23bdcaa1fa8d67162e9445edf5940ab615dd761c69729337292efb5453e732bb",
+        "adapter": {
+          "vendor": "nvidia",
+          "architecture": "lovelace",
+          "isFallbackAdapter": false
+        },
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "hardwareConcurrency": 16,
+        "deviceMemory": 32,
+        "rows": [
+          {
+            "mode": "Fast",
+            "errors": 206,
+            "words": 9315,
+            "wer": 2.2114868491680086,
+            "duration": 3600,
+            "computeMs": 2160.599853515625,
+            "elapsedMs": 2203.5,
+            "totalMs": 2226.0999999996275,
+            "rtfx": 1666.2039452341219,
+            "firstMs": 133.90000000037253,
+            "segments": 242,
+            "cuesSha": "e2077cd313c908badd153295e4620f041d68c31e8f9952b824e07021a73bca3a",
+            "speakerCount": 2,
+            "turnsSha": "cac58858129b0f5314835151ae483be61aec4a4703761e1b15b54c0e807580b9"
+          },
+          {
+            "mode": "FastReuse",
+            "errors": 206,
+            "words": 9315,
+            "wer": 2.2114868491680086,
+            "duration": 3600,
+            "computeMs": 1843.9990234375,
+            "elapsedMs": 1897.6000000014901,
+            "totalMs": 1921.199999999255,
+            "rtfx": 1952.2786911725377,
+            "firstMs": 95.29999999888241,
+            "segments": 242,
+            "cuesSha": "e2077cd313c908badd153295e4620f041d68c31e8f9952b824e07021a73bca3a",
+            "speakerCount": 2,
+            "turnsSha": "cac58858129b0f5314835151ae483be61aec4a4703761e1b15b54c0e807580b9"
+          },
+          {
+            "mode": "Improve",
+            "errors": 199,
+            "words": 9315,
+            "wer": 2.1363392377885133,
+            "duration": 3600,
+            "computeMs": 5592.2001953125,
+            "elapsedMs": 5920.199999999255,
+            "totalMs": 6418.300000000745,
+            "rtfx": 643.7537774519582,
+            "firstMs": 3157.2000000011176,
+            "segments": 242,
+            "cuesSha": "fbda010da1375957bf3d14b66cab1eafac14753e26561c98253bafc714421862"
+          }
+        ]
+      }
+    ],
+    "measurement_note": "Three alternating paired rounds. Each round prewarms one speech worker, runs Fast with speaker analysis, reuses the same worker for another full Fast transcription, then runs the real Improve path. Candidate has seven formatter workers. Baseline and candidate use the same English model; no model, beam, ranking, diarization or boundary changes."
+  }
+}

@@ -174,14 +174,14 @@ impl Weights {
         let pieces = (0..reader.count())
             .map(|_| reader.string().to_string())
             .collect();
-        Ok((
-            Self {
-                index,
-                packed,
-                constants: expanded,
-            },
-            Decoder::load(dec, pieces, &language),
-        ))
+        let decoder = Decoder::load(dec, pieces, &language);
+        #[cfg(feature = "tiny")]
+        let decoder = {
+            let mut decoder = decoder;
+            decoder.attach_pnc(reader.pnc()?);
+            decoder
+        };
+        Ok((Self { index, packed, constants: expanded }, decoder))
     }
 }
 

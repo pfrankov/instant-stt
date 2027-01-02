@@ -33,10 +33,10 @@ The home screen shows the selected model and the size of the remaining download.
 
 | Device or mode | English and Russian | English download | Russian download |
 |---|---|---:|---:|
-| Phone, tablet, CPU mode or limited GPU | TinyASR | 63.56 MB | 64.22 MB |
+| Phone, tablet, CPU mode or limited GPU | TinyASR | 65.53 MB | 64.22 MB |
 | Computer with a suitable WebGPU device | GigaAM v4 INT4 | 79.97 MB | 80.63 MB |
 
-The totals include speaker detection and the language’s word list. The two languages share one speech checkpoint per engine. Switching between them downloads only a missing word list. **Improve** reuses the selected engine and weights. Semantic search downloads its model on demand.
+The totals include speaker detection and the language’s word list. TinyASR uses a dedicated English model and a shared Russian–Ukrainian model. GigaAM shares one English–Russian checkpoint. Switching languages downloads only the missing files; already saved speaker models are reused. **Improve** reuses the selected engine and weights. Semantic search downloads its model on demand.
 
 The [device check](web/acceleration.js) looks for a hardware WebGPU adapter, half precision and the buffer and workgroup limits required by the encoder. This includes supported Macs using Metal through WebGPU. TinyASR can use WebGPU or WebAssembly SIMD on CPU. The other 92 languages and regional variants use multilingual speech models on all devices. [Model details](models/README.md) · [Sources and licenses](NOTICE.md)
 

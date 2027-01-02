@@ -1,7 +1,7 @@
 import { source, stream } from './audio-worker.js';
 import { InferenceTime } from './compute.js';
 import { fileWindowSeconds, gpuWindowLimit, workerCount } from './parallelism.js';
-import init, { Multilingual, AudioFile, Features, FeatureExtractor } from './runtime.js';
+import init, { Multilingual, AudioFile, Features, FeatureExtractor, Punctuator } from './runtime.js';
 import { liveSpeech } from './live-asr.js';
 
 import { locale } from './languages.js';
@@ -12,8 +12,10 @@ import { alignWindows, keepSupportedNames, takePCM } from './refinement.js';
 import { createRanker, rankWindow, takeCandidates } from './rerank.js';
 import { fail, excerptReader, listen } from './worker-host.js';
 import { audioChoices } from './choices.js';
+import { punctuated } from './punctuation.js';
+import { punctuationPool, punctuationWorkers } from './pnc-workers.js';
 
-let engine, decoder, segmenter, cpuModel, searchWidth, config, frequency;
+let engine, decoder, segmenter, cpuModel, searchWidth, config, frequency, punctuation, pncWeights, pncPool, speechWasm;
 const helpers = [];
 const options = () => ({ backend: engine.backend, fallback: engine.fallback });
 
@@ -53,10 +55,27 @@ function decode({ encoded, encodeStart, encodeEnd }) {
   return { samples, levels, text, margins, rivals, frames:decoder.take_frames(), encodeStart, encodeEnd, decodeStart, decodeEnd };
 }
 
+// A nested worker parses only the small punctuation checkpoint. Every
+// window retains exactly the same independent context and balanced quotes.
+async function pncWorker({model,wasm}) {
+  await init({module_or_path:wasm});
+  const formatter=Punctuator.load(model);
+  self.onmessage=({data:{texts}})=>{
+    try {
+      const start=stamp();
+      const restored=texts.map(text=>formatter.restore(text,false));
+      self.postMessage({type:'formatted',texts:restored,start,end:stamp()});
+    } catch(error) { fail(error); }
+  };
+  self.postMessage({type:'ready'});
+}
+
 async function assist({ port, model, language, wasm }) {
   await init({ module_or_path: wasm });
   engine = await Multilingual.load(model, language, 'cpu');
   decoder = engine.take_decoder();
+  // The primary worker restores presentation after ordering all windows.
+  decoder.discard_pnc();
   port.onmessage = async ({data}) => {
     try {
       if (data.config) return configure(data.config);
@@ -178,7 +197,7 @@ const batchLimit = () => gpuWindowLimit(navigator.hardwareConcurrency, navigator
 
 // Start with a phrase, then a screenful. Expand to full width when
 // the reader can refill a batch during inference.
-async function parallelGPU(audio, first, emit, time, resumeCPU) {
+async function parallelGPU(audio, first, emit, time, resumeCPU, present) {
   audio.prefetch?.(searchWidth ?? batchLimit());
   // Improve keeps the previous text visible. Fill the first GPU batch
   // immediately, reserving the low-latency ramp for a new transcript.
@@ -186,7 +205,12 @@ async function parallelGPU(audio, first, emit, time, resumeCPU) {
   // A fresh device can show a paragraph before the token search is built.
   // With a prepared decoder, keep the first projection on the GPU as well.
   const opening = early && !searchWidth && config.beam === 1;
-  if (opening) emit(decode(await encode(first)));
+  let shown=false;
+  if (opening) {
+    const part=decode(await encode(first));
+    emit(part);
+    shown=Boolean(part.text);
+  }
   let setup = 0;
   if (!searchWidth && engine.backend !== 'CPU') {
     const start = performance.now();
@@ -201,6 +225,13 @@ async function parallelGPU(audio, first, emit, time, resumeCPU) {
   const screen = Math.min(8, width);
   let target = early ? (opening ? screen : 1) : width;
   let batch = opening ? [] : [first];
+  let pending;
+  async function drain() {
+    if (!pending) return;
+    const outcome=await pending;
+    pending=undefined;
+    if (outcome) throw outcome.error;
+  }
   while (true) {
     let inputError, done = false;
     try {
@@ -225,37 +256,65 @@ async function parallelGPU(audio, first, emit, time, resumeCPU) {
     if (batch.length) {
       if (!done && !inputError) audio.prefetch?.(width);
       const start = stamp();
-      const results = await engine.recognize(batch, decoder);
-      const end = stamp();
-      const buffered = audio.buffered?.() ?? width;
-      // If the producer cannot refill a batch during inference, keep
-      // the next one at most as large as the third screen expansion.
-      target = target === 1 ? screen : Math.min(width, target * 3, buffered < target ? 72 : width);
-      time.add(start, end);
+      let results,runError;
+      try { results=await engine.recognize(batch,decoder); }
+      catch(error) { runError=error; }
+      const end=stamp();
+      const buffered=audio.buffered?.()??width;
+      // A completed presentation may report timing from another worker.
+      // Drain it before retiring intervals or enqueueing another batch.
+      try { await drain(); }
+      catch(error) {
+        for (const item of results??[]) item.free();
+        throw error;
+      }
+      if (runError) throw runError;
+      // If the producer cannot refill during inference, keep the same
+      // bounded expansion used by the serial path.
+      target=target===1 ? screen : Math.min(width,target*3,buffered<target ? 72 : width);
+      time.add(start,end);
       time.retireBefore(end);
-      // The failed submission committed no windows. Drain the original
-      // inputs before reading any more, including on a partial final batch.
       if (!results) {
-        await resumeCPU(engine.take_pending(), done || Boolean(inputError));
+        await resumeCPU(engine.take_pending(),done || Boolean(inputError));
         if (inputError) throw inputError;
         return setup;
       }
-      batch = [];
-      const actual = options();
-      // The full GPU time applies to all windows just completed. Report
-      // their combined duration even on the first event of this batch.
-      let remaining = results.reduce((n, item) => n + item.samples, 0);
-      for (const item of results) {
-        const {samples, levels, text, frames} = item;
-        const margins = config.wordScores || config.rank ? item.margins : undefined;
-        const rivals = readings(item);
-        item.free();
-        remaining -= samples;
-        emit({samples, levels, text, frames, margins, rivals, remaining}, actual);
+      batch=[];
+      const actual=options();
+      let remaining=results.reduce((n,item)=>n+item.samples,0),index=0;
+      const parts=present && shown ? [] : null;
+      try {
+        for (;index<results.length;) {
+          const item=results[index++];
+          try {
+            const {samples,levels,text,frames}=item;
+            const margins=config.wordScores || config.rank ? item.margins : undefined;
+            const rivals=readings(item);
+            remaining-=samples;
+            const part={samples,levels,text,frames,margins,rivals,remaining};
+            if(parts) parts.push(part);
+            else emit(part,actual);
+            if(text) shown=true;
+          } finally { item.free(); }
+        }
+      } finally {
+        for (;index<results.length;index++) results[index].free();
+      }
+      // Keep the first paragraph on the local formatter. Later batches
+      // can format while both the feature producer and GPU move on.
+      if (parts) {
+        pending=present(parts,actual).then(()=>null,error=>({error}));
+        // Improve keeps the preceding PCM for boundary rechecks. Parallel
+        // formatting still helps, but do not accumulate another review
+        // batch of PCM while waiting for the current text.
+        if (audio.hasTranscript) await drain();
       }
     }
-    if (inputError) throw inputError;
-    if (done) return setup;
+    if (inputError || done) {
+      await drain();
+      if (inputError) throw inputError;
+      return setup;
+    }
   }
 }
 
@@ -293,6 +352,9 @@ async function loadSpeech(model, { language, backend, cpuWorkers }, prepared) {
   engine = await Multilingual.load(model, language, backend, prepared);
   if (engine.backend === 'CPU' && cpuWorkers > 1) cpuModel = model;
   decoder = engine.take_decoder();
+  if (engine.backend!=='CPU' && punctuationWorkers(navigator.hardwareConcurrency,navigator.deviceMemory))
+    pncWeights=decoder.copy_pnc();
+  punctuation=decoder.take_pnc();
   segmenter = new Intl.Segmenter(locale(language), { granularity: 'word' });
 }
 
@@ -300,7 +362,8 @@ async function loadSpeech(model, { language, backend, cpuWorkers }, prepared) {
 // paragraph take priority over the optional batched token decoder.
 let waitingForFile = true;
 async function warmup(data) {
-  await init({ module_or_path: data.wasm });
+  speechWasm=data.wasm;
+  await init({ module_or_path: speechWasm });
   await loadSpeech(data.model, data);
   frequency=data.frequency;
   if (data.batch && waitingForFile && engine.backend !== 'CPU')
@@ -349,7 +412,10 @@ function refinement(previous,language,spelling) {
 
 async function run(data) {
   const {port,size,backend,language,wasm,cpuWorkers,audioPorts,live,previews,beam,spelling,wordScores,useTable,acousticOnly,previous}=data;
-  if (!engine) await init({ module_or_path: wasm });
+  if (!engine) {
+    speechWasm=wasm;
+    await init({ module_or_path: speechWasm });
+  }
   const review=previous && refinement(previous,language,spelling);
   const audio = live ? null : audioPorts ? await stream(audioPorts,review?.collect) : await AudioFile.open(source(port, size), size, language, beam);
   try {
@@ -403,24 +469,39 @@ async function run(data) {
         time.add(part.decodeStart, part.decodeEnd);
       }
     }
-    function format(part, at, preview=false) {
+    function prepareReading(part, at, preview=false) {
       const start=at/16000, end=(at+part.samples)/16000;
       const words=wordTimes(part.text,part.frames,segmenter,start,end,preview&&!wordScores?undefined:part.margins);
-      if (!rank || preview) return {start,end,...applyDictionary({text:part.text,words},spelling,segmenter)};
-      // Both parallel paths drain in recording order. Each window updates
-      // the lexicon exactly once, regardless of batch or helper count.
-      const t=stamp();
-      const selected=rankWindow(rank,{start,end,text:part.text,frames:part.frames,margins:part.margins,words},part.rivals,segmenter);
-      time.add(t,stamp());
-      const cues=wordScores ? selected.words : selected.words.map(({from,to,start,end})=>({from,to,start,end}));
-      return {start,end,...applyDictionary({text:selected.text,words:cues},spelling,segmenter)};
+      let reading={text:part.text,words};
+      if (rank && !preview) {
+        // Both parallel paths drain in recording order. Each window updates
+        // the lexicon exactly once, regardless of batch or helper count.
+        const t=stamp();
+        const selected=rankWindow(rank,{start,end,text:part.text,frames:part.frames,margins:part.margins,words},part.rivals,segmenter);
+        time.add(t,stamp());
+        reading={text:selected.text, words:wordScores ? selected.words : selected.words.map(({from,to,start,end})=>({from,to,start,end}))};
+      }
+      return {start,end,reading};
+    }
+    function finishReading({start,end,reading},preview=false,restored) {
+      // The exact same formatter is used in each worker. The local handle
+      // can safely finish a failed lane while an acoustic GPU batch runs.
+      if (punctuation && !preview && reading.text) {
+        const t=stamp();
+        reading=punctuated(reading,restored??punctuation.restore(reading.text,false),segmenter);
+        time.add(t,stamp());
+      }
+      return {start,end,...applyDictionary(reading,spelling,segmenter)};
+    }
+    function format(part,at,preview=false) {
+      return finishReading(prepareReading(part,at,preview),preview);
     }
     // The duration reported by WebGPU includes the complete batch. Finish
     // ranking those same windows before publishing its compute time.
     const events=[];
-    function emit(part, actual = options()) {
+    function emit(part, actual = options(),formatted) {
       if (!live) measure(part);
-      const reading=format(part,samples);
+      const reading=formatted??format(part,samples);
       samples+=part.samples;
       const processedSeconds = (samples + (part.remaining ?? 0)) / 16000;
       function publish(row,levels) {
@@ -438,6 +519,30 @@ async function run(data) {
       }
       events.length=0;
     }
+    async function present(parts,actual) {
+      if (!parts.some(part=>part.text)) {
+        for(const part of parts) emit(part,actual);
+        return;
+      }
+      if (!pncPool && pncWeights) {
+        const model=pncWeights;
+        pncWeights=undefined;
+        pncPool=punctuationPool(model,speechWasm,punctuationWorkers(navigator.hardwareConcurrency,navigator.deviceMemory));
+      }
+      if (!pncPool) {
+        for(const part of parts) emit(part,actual);
+        return;
+      }
+      let at=samples;
+      const views=parts.map(part=>{
+        const view=prepareReading(part,at);
+        at+=part.samples;
+        return view;
+      });
+      const {restored,spans}=await pncPool(views.map(view=>view.reading.text));
+      for(const [start,end] of spans) time.add(start,end);
+      for(const [i,part] of parts.entries()) emit(part,actual,finishReading(views[i],false,restored[i]));
+    }
     async function runWindows(source,first,output,batch) {
       function consume(input, start) {
         if (active > 1) return parallelCPU(input, start, assistants(language, active, cpuWorkers), output, time);
@@ -454,7 +559,8 @@ async function run(data) {
         active = await cpuCount();
         await consume(input, next);
       }
-      if (engine.backend!=='CPU' && batch) return parallelGPU(source,first,output,time,resumeCPU);
+      if (engine.backend!=='CPU' && batch)
+        return parallelGPU(source,first,output,time,resumeCPU,output===emit && (pncWeights||pncPool) ? present : undefined);
       await consume(source,first);
       return 0;
     }
@@ -540,4 +646,4 @@ async function alternatives({file,size,start,end,span,language}) {
   }
 }
 
-listen({run,warmup,alternatives,assist,activate(){waitingForFile=false;}});
+listen({run,warmup,alternatives,assist,pncWorker,activate(){waitingForFile=false;}});
